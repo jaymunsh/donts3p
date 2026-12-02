@@ -66,7 +66,7 @@ final class AppModel: ObservableObject {
                     return
                 }
                 desiredActive = true
-                recoveryManager.reregisterIfBuildChanged()
+                recoveryManager.repairRegistration()
                 controller.enable()
                 refreshObservation()
             } else {
@@ -213,7 +213,11 @@ final class AppModel: ObservableObject {
             }
         ]
         samplingTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.handleWakeOrActivation() }
+            Task { @MainActor in
+                guard let self else { return }
+                self.handleWakeOrActivation()
+                if self.desiredActive { self.recoveryManager.repairRegistration() }
+            }
         }
         samplingTimer?.tolerance = 5
         if desiredActive { scheduleCreateRetryIfNeeded() } else { scheduleReleaseRetryIfNeeded() }

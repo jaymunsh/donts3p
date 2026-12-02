@@ -7,7 +7,7 @@ import DontSleepShared
 protocol RecoveryManaging {
     func enableRecovery() throws
     func disableRecovery() throws
-    func reregisterIfBuildChanged()
+    func repairRegistration()
     var status: LoginRecoveryStatus { get }
 }
 
@@ -32,18 +32,24 @@ final class RecoveryManager: RecoveryManaging {
     private let degradedStateURL: URL
     private let legacyMarkerURL: URL
     private let buildStampURL: URL
-    /// Code identity of the supervisor this app would register (nil when unknown).
+    /// Code identity of the program launchd spawns for the agent (nil when unknown).
     private let currentBuild: String?
     private let service: SMAppService
     private let legacyService: SMAppService
     private let fileManager: FileManager
+    private let isAgentRunning: () -> Bool
+    private let now: () -> Date
+    private var lastRegistration: Date?
 
     init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
          fileManager: FileManager = .default,
          service: SMAppService = .agent(plistName: "org.donts3p.recovery.plist"),
          legacyService: SMAppService = .agent(plistName: "org.dontsleep.recovery.plist"),
          currentBuild: String? = RecoveryManager.codeIdentity(of: Bundle.main.bundleURL
-            .appendingPathComponent("Contents/Library/Helpers/donts3pRecoverySupervisor"))) {
+            .appendingPathComponent("Contents/Library/Helpers/donts3pRecoveryLauncher")),
+         isAgentRunning: @escaping () -> Bool = { RecoveryManager.isProcessRunning(at: Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Library/Helpers/donts3pRecoverySupervisor")) },
+         now: @escaping () -> Date = Date.init) {
         self.markerURL = LaunchAgentContract.intentMarkerURL(homeDirectory: homeDirectory)
         self.degradedStateURL = LaunchAgentContract.recoveryDegradedURL(homeDirectory: homeDirectory)
         self.legacyMarkerURL = homeDirectory
@@ -56,6 +62,8 @@ final class RecoveryManager: RecoveryManaging {
         self.fileManager = fileManager
         self.service = service
         self.legacyService = legacyService
+        self.isAgentRunning = isAgentRunning
+        self.now = now
     }
 
     var status: LoginRecoveryStatus {
@@ -67,6 +75,10 @@ final class RecoveryManager: RecoveryManaging {
     }
 
     func enableRecovery() throws {
+        try enableRecovery(force: false)
+    }
+
+    private func enableRecovery(force: Bool) throws {
         try deactivateLegacyRecovery()
         let markerExisted = fileManager.fileExists(atPath: markerURL.path)
         try writeMarker()
@@ -77,13 +89,14 @@ final class RecoveryManager: RecoveryManaging {
                 // would only churn the Background Task Management record. But launchd pins
                 // the job to the code identity seen at register time, so a replaced binary
                 // fails with EX_CONFIG until the agent is registered again.
-                if markerExisted && isRegisteredBuildCurrent { return }
+                if !force && markerExisted && isRegisteredBuildCurrent { return }
                 // Without a marker the supervisor has exited; re-register to start it again.
                 try service.unregister()
                 guard service.status != .enabled else {
                     throw RecoveryManagerError.serviceNotEnabled(rollbackError: nil)
                 }
             }
+            lastRegistration = now()
             try service.register()
             guard service.status == .enabled else {
                 throw RecoveryManagerError.serviceNotEnabled(rollbackError: nil)
@@ -107,12 +120,40 @@ final class RecoveryManager: RecoveryManaging {
         }
     }
 
-    /// A recovery launch may come from a supervisor whose binary was replaced on disk;
-    /// its next spawn would fail with EX_CONFIG, so move the registration to this build.
-    func reregisterIfBuildChanged() {
-        guard service.status == .enabled, !isRegisteredBuildCurrent,
-              fileManager.fileExists(atPath: markerURL.path) else { return }
-        try? enableRecovery()
+    static let repairInterval: TimeInterval = 120
+
+    /// Keeps the agent registered for this build and running. launchd only spawns
+    /// the launcher whose cdhash it recorded, and register() reuses an existing
+    /// Background Task Management item together with that old record. When the
+    /// spawn is refused, BTM drops the item and recreates it for the launcher on
+    /// disk, but only a later register() picks it up, so an agent that should be
+    /// running and is not gets registered again.
+    func repairRegistration() {
+        guard service.status == .enabled, fileManager.fileExists(atPath: markerURL.path) else { return }
+        let elapsed = lastRegistration.map { now().timeIntervalSince($0) }
+        guard Self.needsRegistration(buildCurrent: isRegisteredBuildCurrent, agentRunning: isAgentRunning(),
+                                     sinceLastRegistration: elapsed) else { return }
+        try? enableRecovery(force: true)
+    }
+
+    /// A healthy agent is left alone; a stopped one is re-registered at most once per
+    /// repairInterval, which gives BTM time to recreate a refused item.
+    static func needsRegistration(buildCurrent: Bool, agentRunning: Bool, sinceLastRegistration: TimeInterval?) -> Bool {
+        if !buildCurrent { return true }
+        if agentRunning { return false }
+        return (sinceLastRegistration ?? .infinity) >= repairInterval
+    }
+
+    static func isProcessRunning(at url: URL) -> Bool {
+        let target = url.resolvingSymlinksInPath().path
+        var pids = [pid_t](repeating: 0, count: 4096)
+        let count = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
+        guard count > 0 else { return false }
+        var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+        for pid in pids.prefix(Int(count)) where pid > 0 {
+            if proc_pidpath(pid, &path, UInt32(path.count)) > 0, String(cString: path) == target { return true }
+        }
+        return false
     }
 
     private func writeBuildStamp() {

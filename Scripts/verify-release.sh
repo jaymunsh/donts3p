@@ -76,6 +76,7 @@ fi
 [[ -f "$app_path/Contents/Info.plist" ]]
 [[ -x "$app_path/Contents/MacOS/donts3p" ]]
 [[ -x "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor" ]]
+[[ -x "$app_path/Contents/Library/Helpers/donts3pRecoveryLauncher" ]]
 [[ -f "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist" ]]
 [[ -f "$app_path/Contents/Resources/LICENSE" ]]
 [[ -f "$app_path/Contents/Resources/SourceURL.txt" ]]
@@ -134,22 +135,29 @@ plutil -lint "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app_path/Contents/Info.plist")" == "org.donts3p" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$app_path/Contents/Info.plist")" == "14.0" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :Label' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "org.donts3p.recovery" ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :BundleProgram' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "Contents/Library/Helpers/donts3pRecoverySupervisor" ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :BundleProgram' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "Contents/Library/Helpers/donts3pRecoveryLauncher" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :RunAtLoad' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "true" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :KeepAlive:SuccessfulExit' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "false" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :ProcessType' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "Adaptive" ]]
 verify_launch_agent_contract "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist"
 
-for executable in "$app_path/Contents/MacOS/donts3p" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor"; do
+for executable in "$app_path/Contents/MacOS/donts3p" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor" "$app_path/Contents/Library/Helpers/donts3pRecoveryLauncher"; do
     [[ "$(lipo -archs "$executable")" == "arm64" ]]
     codesign --verify --deep --strict --verbose=2 "$executable"
 done
 codesign --verify --deep --strict --verbose=2 "$app_path"
+# launchd pins the recovery agent to the launcher's cdhash at registration, so an
+# ad-hoc release must ship the committed launcher unchanged or updates break recovery.
+if codesign -dv "$app_path" 2>&1 | grep -q '^Signature=adhoc'; then
+    cmp -s "$app_path/Contents/Library/Helpers/donts3pRecoveryLauncher" "$repo_root/Resources/Launcher/donts3pRecoveryLauncher" \
+        || { printf 'Recovery launcher differs from Resources/Launcher.\n' >&2; exit 1; }
+fi
 
 if [[ -f "$release_input" && "${release_input##*.}" == "zip" ]]; then
     [[ "$archive_entries" == *"donts3p.app/Contents/Info.plist"* ]]
     [[ "$archive_entries" == *"donts3p.app/Contents/MacOS/donts3p"* ]]
     [[ "$archive_entries" == *"donts3p.app/Contents/Library/Helpers/donts3pRecoverySupervisor"* ]]
+    [[ "$archive_entries" == *"donts3p.app/Contents/Library/Helpers/donts3pRecoveryLauncher"* ]]
     [[ "$archive_entries" == *"donts3p.app/Contents/Library/LaunchAgents/org.donts3p.recovery.plist"* ]]
     [[ "$archive_entries" == *"donts3p.app/Contents/Resources/LICENSE"* ]]
     [[ "$archive_entries" == *"donts3p.app/Contents/Resources/SourceURL.txt"* ]]

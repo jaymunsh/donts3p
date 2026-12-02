@@ -24,6 +24,7 @@ mkdir -p "$app_path/Contents/MacOS" "$app_path/Contents/Library/Helpers" "$app_p
 
 install -m 755 "$bin_path/donts3p" "$app_path/Contents/MacOS/donts3p"
 install -m 755 "$bin_path/donts3pRecoverySupervisor" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor"
+install -m 755 "$repo_root/Resources/Launcher/donts3pRecoveryLauncher" "$app_path/Contents/Library/Helpers/donts3pRecoveryLauncher"
 install -m 644 "$repo_root/Resources/App/Info.plist" "$app_path/Contents/Info.plist"
 install -m 644 "$repo_root/Resources/App/AppIcon.icns" "$app_path/Contents/Resources/AppIcon.icns"
 install -m 644 "$repo_root/Resources/LaunchAgents/org.donts3p.recovery.plist" "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist"
@@ -39,7 +40,13 @@ sign_options=()
 if [[ "$sign_identity" != "-" ]]; then
     sign_options=(--options runtime --timestamp)
 fi
-for target in "$app_path/Contents/MacOS/donts3p" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor" "$app_path"; do
+sign_targets=("$app_path/Contents/MacOS/donts3p" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor")
+if [[ "$sign_identity" != "-" ]]; then
+    # A Developer ID launcher is pinned by team ID, not cdhash, so re-signing it is safe.
+    # Ad-hoc keeps the committed signature: its cdhash is what launchd pins the agent to.
+    sign_targets+=("$app_path/Contents/Library/Helpers/donts3pRecoveryLauncher")
+fi
+for target in "${sign_targets[@]}" "$app_path"; do
     codesign --force --sign "$sign_identity" ${sign_options[@]+"${sign_options[@]}"} "$target" >&2
 done
 printf '%s\n' "$app_path"

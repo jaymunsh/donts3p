@@ -40,6 +40,12 @@ donts3p prevents **user-idle system sleep** so terminals, local servers, downloa
 
 Approve only this app. Never disable Gatekeeper globally.
 
+### Updating
+
+Replace `/Applications/donts3p.app` with the new build. Login recovery keeps working across updates, even if you restart before opening the new version.
+
+Coming from 1.1.1 or earlier, open donts3p once after replacing it. The old recovery agent is pinned to the old build's code hash, so it cannot start the new one; the first launch moves the agent to the new build, and the app re-registers it again within about two minutes if macOS still holds the old record.
+
 ### Build from source
 
 Requirements: Apple Silicon Mac, macOS 14+, Xcode Command Line Tools, and Swift 6.0+.
