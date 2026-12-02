@@ -1,46 +1,42 @@
 import Foundation
 
+/// The prior value of the global `disablesleep` setting (`SleepDisabled` in `pmset -g`).
+/// `pmset -a disablesleep` changes one system-wide value; per-profile flags have no
+/// separate value and `pmset -g custom` never lists it (observed on macOS 27.2).
 struct SystemSleepOverrideSnapshot: Codable, Equatable {
-    let batteryPower: Int?
-    let acPower: Int?
-    let upsPower: Int?
+    let sleepDisabled: Int
 
-    init(batteryPower: Int? = nil, acPower: Int? = nil, upsPower: Int? = nil) throws {
-        let values = [batteryPower, acPower, upsPower]
-        guard values.contains(where: { $0 != nil }) else {
-            throw SystemSleepOverrideError.priorValueUnavailable
-        }
-        for value in values {
-            guard let value else { continue }
-            guard value == 0 || value == 1 else {
-                throw SystemSleepOverrideError.priorValueUnavailable
-            }
-        }
-        self.batteryPower = batteryPower
-        self.acPower = acPower
-        self.upsPower = upsPower
+    init(sleepDisabled: Int) throws {
+        guard sleepDisabled == 0 || sleepDisabled == 1 else { throw SystemSleepOverrideError.priorValueUnavailable }
+        self.sleepDisabled = sleepDisabled
     }
 
     private enum CodingKeys: String, CodingKey {
-        case batteryPower
-        case acPower
-        case upsPower
+        case sleepDisabled
+        // Written by 1.1.1 and earlier, which assumed per-profile values.
+        case batteryPower, acPower, upsPower
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        try self.init(
-            batteryPower: container.decodeIfPresent(Int.self, forKey: .batteryPower),
-            acPower: container.decodeIfPresent(Int.self, forKey: .acPower),
-            upsPower: container.decodeIfPresent(Int.self, forKey: .upsPower)
-        )
+        if let value = try container.decodeIfPresent(Int.self, forKey: .sleepDisabled) {
+            try self.init(sleepDisabled: value)
+            return
+        }
+        let legacy = try [CodingKeys.batteryPower, .acPower, .upsPower].compactMap { try container.decodeIfPresent(Int.self, forKey: $0) }
+        guard !legacy.isEmpty, legacy.allSatisfy({ $0 == 0 || $0 == 1 }) else { throw SystemSleepOverrideError.priorValueUnavailable }
+        try self.init(sleepDisabled: legacy.contains(1) ? 1 : 0)
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sleepDisabled, forKey: .sleepDisabled)
     }
 }
 
 enum SystemSleepOverrideObservedState: Equatable {
     case off
     case enabled
-    case mixed
     case unknown
 }
 
@@ -55,7 +51,7 @@ enum SystemSleepOverrideError: LocalizedError, Equatable {
         switch self {
         case .notOnACPower: return "System sleep override can only be enabled while connected to AC power."
         case .priorValueUnavailable: return "Unable to read the current system sleep setting."
-        case let .verificationFailed(expected, actual): return "System sleep override verification failed: expected \(expected), found \(actual.map { String(describing: $0) } ?? "no value")."
+        case let .verificationFailed(expected, actual): return "System sleep override verification failed: expected SleepDisabled \(expected.sleepDisabled), found \(actual.map { String($0.sleepDisabled) } ?? "no value")."
         case let .commandFailed(message): return "The administrator command failed: \(message)"
         case let .persistenceFailed(message): return "Unable to save the prior system sleep setting: \(message)"
         }
@@ -151,56 +147,18 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
         refresh()
     }
 
-    static func disablesleepSnapshot(in output: String) -> SystemSleepOverrideSnapshot? {
-        enum Profile {
-            case battery, ac, ups
-        }
-
-        var currentProfile: Profile?
-        var batteryPower: Int?
-        var acPower: Int?
-        var upsPower: Int?
-        var sawBattery = false
-        var sawAC = false
-        var sawUPS = false
-
+    /// Parses the `SleepDisabled` line of `pmset -g`. pmset omits the line while the
+    /// setting is at its default, so a missing line means 0; a malformed or repeated
+    /// line means the format is not understood.
+    static func sleepDisabled(in output: String) -> Int? {
+        var values: [Int] = []
         for line in output.split(whereSeparator: \.isNewline) {
-            let trimmedLine = line.trimmingCharacters(in: .whitespacesAndNewlines)
-            switch trimmedLine {
-            case "Battery Power:": currentProfile = .battery; sawBattery = true
-            case "AC Power:": currentProfile = .ac; sawAC = true
-            case "UPS Power:": currentProfile = .ups; sawUPS = true
-            default:
-                if trimmedLine.hasSuffix(":") {
-                    currentProfile = nil
-                    continue
-                }
-                let fields = line.split(whereSeparator: \.isWhitespace)
-                guard let currentProfile, fields.first == "disablesleep" else { continue }
-                guard fields.count == 2, let value = Int(fields[1]), value == 0 || value == 1 else { return nil }
-                switch currentProfile {
-                case .battery: batteryPower = value
-                case .ac: acPower = value
-                case .ups: upsPower = value
-                }
-            }
-        }
-
-        if sawBattery, batteryPower == nil { batteryPower = 0 }
-        if sawAC, acPower == nil { acPower = 0 }
-        if sawUPS, upsPower == nil { upsPower = 0 }
-        return try? SystemSleepOverrideSnapshot(batteryPower: batteryPower, acPower: acPower, upsPower: upsPower)
-    }
-
-    /// Parses the global `SleepDisabled` line of `pmset -g` (ADR 0001). It has not
-    /// been observed on macOS 27 with the override off, so absence means "unknown".
-    static func globalSleepDisabled(in output: String) -> Int? {
-        let values = output.split(whereSeparator: \.isNewline).compactMap { line -> Int? in
             let fields = line.split(whereSeparator: \.isWhitespace)
-            guard fields.count == 2, fields[0] == "SleepDisabled", let value = Int(fields[1]), value == 0 || value == 1 else { return nil }
-            return value
+            guard fields.first == "SleepDisabled" else { continue }
+            guard fields.count == 2, let value = Int(fields[1]), value == 0 || value == 1 else { return nil }
+            values.append(value)
         }
-        return values.count == 1 ? values[0] : nil
+        return values.count <= 1 ? (values.first ?? 0) : nil
     }
 
     func refresh() {
@@ -212,31 +170,14 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
             snapshotReadError = error
         }
 
-        let result = runner.run(executable: "/usr/bin/pmset", arguments: ["-g", "custom"])
-        if result.status != 0 {
-            observedState = .unknown
-            isEnabled = false
-            diagnostic = SystemSleepOverrideError.commandFailed(result.output).localizedDescription
-        } else if let snapshot = Self.disablesleepSnapshot(in: result.output) {
-            let values = [snapshot.batteryPower, snapshot.acPower, snapshot.upsPower].compactMap { $0 }
-            if values.allSatisfy({ $0 == 0 }) {
-                observedState = .off
-            } else if values.allSatisfy({ $0 == 1 }) {
-                observedState = .enabled
-            } else {
-                observedState = .mixed
-            }
-            isEnabled = observedState == .enabled
+        do {
+            observedState = try readSnapshot().sleepDisabled == 1 ? .enabled : .off
             diagnostic = nil
-        } else {
+        } catch {
             observedState = .unknown
-            isEnabled = false
-            diagnostic = SystemSleepOverrideError.priorValueUnavailable.localizedDescription
+            diagnostic = error.localizedDescription
         }
-
-        if observedState == .off, readGlobalSleepDisabled() == 1 {
-            diagnostic = "pmset -g reports SleepDisabled 1 although no profile lists disablesleep; restore manually with: sudo /usr/bin/pmset -a disablesleep 0."
-        }
+        isEnabled = observedState == .enabled
 
         if let snapshotReadError {
             diagnostic = "Saved recovery snapshot is unreadable. Do not enable the override. Restore manually with: sudo /usr/bin/pmset -a disablesleep 0. (\(snapshotReadError.localizedDescription))"
@@ -253,8 +194,8 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
         do { try store.saveSnapshot(prior) } catch { throw SystemSleepOverrideError.persistenceFailed(error.localizedDescription) }
         hasPendingRestore = true
         guard powerSourceProvider.powerSourceState() == .AC else { throw SystemSleepOverrideError.notOnACPower }
-        try privilegedSetAll(value: 1)
-        try verify(SystemSleepOverrideSnapshot(batteryPower: prior.batteryPower.map { _ in 1 }, acPower: prior.acPower.map { _ in 1 }, upsPower: prior.upsPower.map { _ in 1 }))
+        try runPrivileged(command: "if /usr/bin/pmset -g batt | /usr/bin/grep -q 'AC Power'; then /usr/bin/pmset -a disablesleep 1; else exit 1; fi")
+        try verify(SystemSleepOverrideSnapshot(sleepDisabled: 1))
         observedState = .enabled
         isEnabled = true
         diagnostic = nil
@@ -262,35 +203,20 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
 
     func restore() throws {
         guard let prior = try store.savedSnapshot() else { throw SystemSleepOverrideError.priorValueUnavailable }
-        try privilegedRestore(prior)
+        try runPrivileged(command: "/usr/bin/pmset -a disablesleep \(prior.sleepDisabled)")
         try verify(prior)
         do { try store.removeSavedSnapshot() } catch { throw SystemSleepOverrideError.persistenceFailed(error.localizedDescription) }
         hasPendingRestore = false
-        let values = [prior.batteryPower, prior.acPower, prior.upsPower].compactMap { $0 }
-        observedState = values.allSatisfy { $0 == 0 } ? .off : (values.allSatisfy { $0 == 1 } ? .enabled : .mixed)
+        observedState = prior.sleepDisabled == 1 ? .enabled : .off
         isEnabled = observedState == .enabled
         diagnostic = nil
     }
 
     private func readSnapshot() throws -> SystemSleepOverrideSnapshot {
-        let result = runner.run(executable: "/usr/bin/pmset", arguments: ["-g", "custom"])
+        let result = runner.run(executable: "/usr/bin/pmset", arguments: ["-g"])
         guard result.status == 0 else { throw SystemSleepOverrideError.commandFailed(result.output) }
-        guard let snapshot = Self.disablesleepSnapshot(in: result.output) else { throw SystemSleepOverrideError.priorValueUnavailable }
-        return snapshot
-    }
-
-    private func privilegedSetAll(value: Int) throws {
-        guard value == 1 else { throw SystemSleepOverrideError.priorValueUnavailable }
-        try runPrivileged(command: "if /usr/bin/pmset -g batt | /usr/bin/grep -q 'AC Power'; then /usr/bin/pmset -a disablesleep 1; else exit 1; fi")
-    }
-
-    private func privilegedRestore(_ snapshot: SystemSleepOverrideSnapshot) throws {
-        var commands: [String] = []
-        if let value = snapshot.batteryPower { commands.append("/usr/bin/pmset -b disablesleep \(value)") }
-        if let value = snapshot.acPower { commands.append("/usr/bin/pmset -c disablesleep \(value)") }
-        if let value = snapshot.upsPower { commands.append("/usr/bin/pmset -u disablesleep \(value)") }
-        guard !commands.isEmpty else { throw SystemSleepOverrideError.priorValueUnavailable }
-        try runPrivileged(command: commands.joined(separator: "; "))
+        guard let value = Self.sleepDisabled(in: result.output) else { throw SystemSleepOverrideError.priorValueUnavailable }
+        return try SystemSleepOverrideSnapshot(sleepDisabled: value)
     }
 
     private func runPrivileged(command: String) throws {
@@ -299,20 +225,8 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
         guard result.status == 0 else { throw SystemSleepOverrideError.commandFailed(result.output) }
     }
 
-    private func readGlobalSleepDisabled() -> Int? {
-        let result = runner.run(executable: "/usr/bin/pmset", arguments: ["-g"])
-        return result.status == 0 ? Self.globalSleepDisabled(in: result.output) : nil
-    }
-
-    /// Per-profile values must match. When `pmset -g` also reports a global
-    /// SleepDisabled value it must agree too; this can only reject, never accept,
-    /// so an unverified pmset output format cannot report a false success.
     private func verify(_ expected: SystemSleepOverrideSnapshot) throws {
         let actual = try readSnapshot()
         guard actual == expected else { throw SystemSleepOverrideError.verificationFailed(expected: expected, actual: actual) }
-        let values = Set([expected.batteryPower, expected.acPower, expected.upsPower].compactMap { $0 })
-        if values.count == 1, let global = readGlobalSleepDisabled(), !values.contains(global) {
-            throw SystemSleepOverrideError.verificationFailed(expected: expected, actual: actual)
-        }
     }
 }

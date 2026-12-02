@@ -172,15 +172,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         let labsStateLabel: String
-        if model.hasPendingSystemSleepOverrideRestore {
-            labsStateLabel = "Restore pending"
-        } else {
-            switch model.systemSleepOverrideObservedState {
-            case .off: labsStateLabel = "Off"
-            case .enabled: labsStateLabel = "Enabled externally"
-            case .mixed: labsStateLabel = "Mixed"
-            case .unknown: labsStateLabel = "Unknown"
-            }
+        switch (model.systemSleepOverrideObservedState, model.hasPendingSystemSleepOverrideRestore) {
+        case (.enabled, true): labsStateLabel = "On"
+        case (_, true): labsStateLabel = "Restore pending"
+        case (.off, false): labsStateLabel = "Off"
+        case (.enabled, false): labsStateLabel = "Enabled externally"
+        case (.unknown, false): labsStateLabel = "Unknown"
         }
         menu.addItem(.sectionHeader(title: "Labs"))
         addInfo("System sleep override: \(labsStateLabel)", to: menu)

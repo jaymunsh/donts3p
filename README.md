@@ -91,7 +91,7 @@ If the app cannot restore the setting, keep its Application Support state and ru
 Scripts/restore-system-sleep.sh
 ```
 
-That script is an emergency fallback which enables normal system sleep for all profiles; it does not reproduce custom per-profile values. The uninstall script refuses to remove donts3p state while an exact-restore snapshot remains.
+That script is an emergency fallback that sets the global `disablesleep` value back to 0 (`SleepDisabled 0` in `pmset -g`). The uninstall script refuses to remove donts3p state while an exact-restore snapshot remains.
 
 ## How it works
 

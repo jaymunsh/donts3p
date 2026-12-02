@@ -9,9 +9,9 @@ The supported default remains the unprivileged IOKit assertion. Labs is independ
 
 Only fixed Apple tools and fixed values are allowed:
 
-- Read: `/usr/bin/pmset -g custom` (per profile), plus `/usr/bin/pmset -g` (global `SleepDisabled` line, cross-check only)
+- Read: `/usr/bin/pmset -g` (global `SleepDisabled` line; a missing line means 0)
 - Enable: `/usr/bin/pmset -a disablesleep 1`
-- Restore: `/usr/bin/pmset -b`, `-c`, and optional `-u` with validated values `0` or `1`
+- Restore: `/usr/bin/pmset -a disablesleep <saved value>` with a validated value `0` or `1`
 - Authorization UI: `/usr/bin/osascript` with `administrator privileges`
 
 No user-controlled path, executable, key, value, or shell fragment may enter these commands.
@@ -19,24 +19,24 @@ No user-controlled path, executable, key, value, or shell fragment may enter the
 ## Safety and restoration
 
 1. Enabling is allowed only while AC power is connected.
-2. Before mutation, persist the exact Battery, AC, and optional UPS values at `~/Library/Application Support/org.donts3p/system-sleep-override.json`.
-3. Verify every profile after enabling and restoring.
+2. Before mutation, persist the prior global value at `~/Library/Application Support/org.donts3p/system-sleep-override.json`.
+3. Verify the global value after enabling and restoring.
 4. Delete the snapshot only after exact restoration succeeds.
 5. Failed mutation or verification retains the snapshot and displays an actionable diagnostic.
 6. Uninstall refuses to continue while a snapshot exists.
-7. `Scripts/restore-system-sleep.sh` is an emergency fallback that sets every profile to `0`; it is not an exact restoration of custom values.
+7. `Scripts/restore-system-sleep.sh` is an emergency fallback that sets the value to `0`.
 
-## Open verification (macOS 27)
+## Hardware verification (macOS 27.2.1, 2026-12-02)
 
-On macOS 27.2.1 with the override off, `pmset -g custom` prints no `disablesleep` line in any profile and `pmset -g` prints no `SleepDisabled` line. The parser treats a missing per-profile line as `0`. Whether either line appears after `pmset -a disablesleep 1` has **not** been verified on hardware, because doing so changes a persistent system-wide setting.
+`disablesleep` is a single system-wide value, not a per-profile one. Observed with the app's own Labs actions on AC power:
 
-Until it is verified, the code stays on the safe side:
+| Step | `pmset -g` | `pmset -g custom` |
+| --- | --- | --- |
+| Before (default) | no `SleepDisabled` line | no `disablesleep` line |
+| After `pmset -a disablesleep 1` | `SleepDisabled 1` | no `disablesleep` line |
+| After `pmset -a disablesleep 0` | `SleepDisabled 0` | no `disablesleep` line |
 
-- Enable and restore still require the per-profile values to match; if the profiles never list `disablesleep`, enable verification fails, the snapshot is kept, and the menu offers **Restore system sleep setting**.
-- A global `SleepDisabled` value, when present, can only make verification fail (for example a restore whose profiles read `0` while the global line still says `1`). It never turns a failed check into a success.
-- If the profiles read off but the global line says `1`, the menu shows a diagnostic with the manual restore command.
-
-To verify on a test Mac with administrator access, record the output of both commands before, after `sudo pmset -a disablesleep 1`, and after `sudo pmset -a disablesleep 0`; then update `disablesleepSnapshot(in:)`, `globalSleepDisabled(in:)`, and the test fixtures to the observed format.
+1.1.1 read per-profile values from `pmset -g custom`, so enabling always failed verification ("expected 1, found 0") and left the setting on with a pending restore. 1.1.2 reads and verifies the global `SleepDisabled` value, saves `{"sleepDisabled": n}`, and still reads snapshots written by 1.1.1 (any profile value 1 → 1, otherwise 0). Enable and restore were each run through the app on hardware after the fix and verified.
 
 ## User warning
 
