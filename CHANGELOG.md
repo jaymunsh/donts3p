@@ -56,6 +56,7 @@ All notable changes to donts3p are documented here.
 - IOKit-based user-idle system sleep prevention with display sleep still allowed.
 - Login recovery, status indication, ad-hoc packaging, and safe uninstall support.
 
-[1.1.1]: https://github.com/jaymunsh/donts3p/releases/tag/v1.1.1
+[1.1.2]: https://github.com/jaymunsh/donts3p/releases/tag/v1.1.2
+[1.1.1]: https://github.com/jaymunsh/donts3p/compare/v1.1.0...778a32022a5c1086635ae39c25cf7ea5e42ee49b
 [1.1.0]: https://github.com/jaymunsh/donts3p/releases/tag/v1.1.0
 [1.0.0]: https://github.com/jaymunsh/donts3p/releases/tag/v1.0.0
