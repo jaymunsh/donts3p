@@ -2,6 +2,18 @@
 
 All notable changes to donts3p are documented here.
 
+## [1.1.2] - 2026-12-02
+
+### Fixed
+
+- Login recovery survives updates and restarts without reopening the app: launchd now spawns a committed launcher whose code hash never changes, and the app re-registers an agent that should run but does not. Coming from 1.1.1 or earlier, open the app once after updating.
+- Labs system sleep override reads and verifies the global `SleepDisabled` value from `pmset -g`; enabling no longer fails verification and leaves the setting on. Snapshots saved by 1.1.1 still restore.
+- The menu shows "On" for an override donts3p enabled instead of "Restore pending".
+
+### Added
+
+- `Scripts/release-signed.sh` builds a Developer ID signed, notarized, and stapled release.
+
 ## [1.1.1] - 2026-12-02
 
 ### Fixed
