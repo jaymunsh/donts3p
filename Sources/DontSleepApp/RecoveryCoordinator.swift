@@ -6,10 +6,19 @@ import DontSleepShared
 protocol RecoveryManaging {
     func enableRecovery() throws
     func disableRecovery() throws
+    var status: LoginRecoveryStatus { get }
+}
+
+enum LoginRecoveryStatus: Equatable {
+    case enabled
+    case requiresApproval
+    case off
 }
 
 enum RecoveryManagerError: Error {
     case serviceNotEnabled(rollbackError: Error?)
+    /// The marker is kept so recovery starts as soon as the user approves the item.
+    case requiresApproval
     case markerWrite(primary: Error, rollbackError: Error?)
 }
 
@@ -39,12 +48,25 @@ final class RecoveryManager: RecoveryManaging {
         self.legacyService = legacyService
     }
 
+    var status: LoginRecoveryStatus {
+        switch service.status {
+        case .enabled: .enabled
+        case .requiresApproval: .requiresApproval
+        default: .off
+        }
+    }
+
     func enableRecovery() throws {
         try deactivateLegacyRecovery()
+        let markerExisted = fileManager.fileExists(atPath: markerURL.path)
         try writeMarker()
 
         do {
             if service.status == .enabled {
+                // A running supervisor already watches an existing marker; re-registering
+                // would only churn the Background Task Management record.
+                if markerExisted { return }
+                // Without a marker the supervisor has exited; re-register to start it again.
                 try service.unregister()
                 guard service.status != .enabled else {
                     throw RecoveryManagerError.serviceNotEnabled(rollbackError: nil)
@@ -55,6 +77,9 @@ final class RecoveryManager: RecoveryManaging {
                 throw RecoveryManagerError.serviceNotEnabled(rollbackError: nil)
             }
         } catch {
+            if service.status == .requiresApproval {
+                throw RecoveryManagerError.requiresApproval
+            }
             let primary = error
             do {
                 try fileManager.removeItem(at: markerURL)
@@ -120,7 +145,7 @@ final class RecoveryManager: RecoveryManaging {
         if fileManager.fileExists(atPath: markerURL.path) {
             try fileManager.removeItem(at: markerURL)
         }
-        if service.status == .enabled {
+        if service.status == .enabled || service.status == .requiresApproval {
             try service.unregister()
         }
         if fileManager.fileExists(atPath: degradedStateURL.path) {

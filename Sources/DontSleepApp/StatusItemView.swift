@@ -2,6 +2,7 @@ import SwiftUI
 import AppKit
 import Combine
 import IOKit.ps
+import ServiceManagement
 import DontSleepShared
 import Foundation
 
@@ -194,12 +195,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             "  Power: \(power.source)",
             "  Battery: \(power.batteryPercentage.map { "\($0)%" } ?? "Unknown")",
             "  Assertion: \(isProtected ? "Healthy" : "Inactive")",
-            "  Login recovery: \(model.desiredActive ? "Enabled" : "Off")",
+            "  Login recovery: \(loginRecoveryLabel)",
         ]
         for line in dashboardLines {
             let item = NSMenuItem(title: line, action: nil, keyEquivalent: "")
             item.isEnabled = false
             menu.addItem(item)
+        }
+
+        if model.desiredActive, model.loginRecoveryStatus == .requiresApproval {
+            let approve = NSMenuItem(title: "  Allow in Login Items…", action: #selector(openLoginItemsSettings), keyEquivalent: "")
+            approve.target = self
+            menu.addItem(approve)
         }
 
         let lid = NSMenuItem(title: "  Closed-lid prevention: Unavailable", action: nil, keyEquivalent: "")
@@ -261,6 +268,18 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         let quit = NSMenuItem(title: "Quit", action: #selector(quitApplication), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
+    }
+
+    private var loginRecoveryLabel: String {
+        switch model.loginRecoveryStatus {
+        case .enabled: "Enabled"
+        case .requiresApproval: "Needs approval"
+        case .off: model.desiredActive ? "Unavailable" : "Off"
+        }
+    }
+
+    @objc private func openLoginItemsSettings() {
+        SMAppService.openSystemSettingsLoginItems()
     }
 
     @objc private func toggleProtection() {

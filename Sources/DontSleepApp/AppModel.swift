@@ -88,7 +88,7 @@ final class AppModel: ObservableObject {
         installLifecycle()
     }
 
-    /// Persists intent before registering recovery and acquiring the assertion.
+    /// Persists intent, then registers recovery (best-effort) and acquires the assertion.
     func enableAndActivate() {
         guard !desiredActive else {
             refreshObservation()
@@ -96,25 +96,30 @@ final class AppModel: ObservableObject {
         }
         do {
             try intentStore.setDesiredActive(true)
-            do {
-                try recoveryManager.enableRecovery()
-            } catch {
-                try intentStore.setDesiredActive(false)
-                throw error
-            }
-            desiredActive = true
-            terminalOffDiagnostic = nil
-            releaseRetryTimer?.invalidate()
-            releaseRetryTimer = nil
-            controller.enable()
-            refreshObservation()
-            scheduleCreateRetryIfNeeded()
-            refreshPowerSource()
         } catch {
             desiredActive = false
             terminalOffDiagnostic = "Unable to enable sleep prevention: \(error)"
+            return
         }
+        desiredActive = true
+        terminalOffDiagnostic = nil
+        // Login recovery is optional; it must never block the assertion itself.
+        do {
+            try recoveryManager.enableRecovery()
+        } catch RecoveryManagerError.requiresApproval {
+            // Surfaced through loginRecoveryStatus in the menu.
+        } catch {
+            terminalOffDiagnostic = "Login recovery could not be enabled: \(error)"
+        }
+        releaseRetryTimer?.invalidate()
+        releaseRetryTimer = nil
+        controller.enable()
+        refreshObservation()
+        scheduleCreateRetryIfNeeded()
+        refreshPowerSource()
     }
+
+    var loginRecoveryStatus: LoginRecoveryStatus { recoveryManager.status }
 
     /// False intent and recovery removal always precede assertion release.
     func disable() {

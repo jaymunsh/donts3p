@@ -77,14 +77,24 @@ final class AppModelTests: XCTestCase {
         XCTAssertFalse(model.desiredActive)
     }
 
-    func testRegistrationFailureRollsIntentBackBeforeCreatingAssertion() {
+    func testRegistrationFailureStillCreatesAssertion() {
         let events = EventLog()
         let intent = Intent(stored: false, events: events)
         let model = makeModel(intent: intent, recovery: Recovery(enableError: Failure.failed, events: events), events: events)
         model.enableAndActivate()
-        XCTAssertFalse(model.desiredActive)
-        XCTAssertEqual(events.events, ["intent:true", "recovery:enable", "intent:false"])
+        XCTAssertTrue(model.desiredActive)
+        XCTAssertTrue(model.isProtected)
+        XCTAssertEqual(events.events, ["intent:true", "recovery:enable", "create"])
         XCTAssertNotNil(model.terminalOffDiagnostic)
+    }
+
+    func testPendingLoginItemApprovalStillCreatesAssertionWithoutDiagnostic() {
+        let events = EventLog()
+        let model = makeModel(intent: Intent(stored: false, events: events), recovery: Recovery(enableError: RecoveryManagerError.requiresApproval, events: events), events: events)
+        model.enableAndActivate()
+        XCTAssertTrue(model.isProtected)
+        XCTAssertEqual(events.events, ["intent:true", "recovery:enable", "create"])
+        XCTAssertNil(model.terminalOffDiagnostic)
     }
 
     func testOffPersistsFalseBeforeRecoveryRemovalAndRelease() {
@@ -185,6 +195,7 @@ private final class Recovery: RecoveryManaging {
     }
     func enableRecovery() throws { events.events.append("recovery:enable"); if let enableError { throw enableError } }
     func disableRecovery() throws { events.events.append("recovery:disable"); if let disableError { throw disableError } }
+    var status: LoginRecoveryStatus { .enabled }
 }
 private final class AC: PowerSourceProviding { func powerSourceState() -> PowerSourceState { .AC } }
 private final class Warnings: BatteryWarningStoring {
