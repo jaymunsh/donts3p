@@ -104,7 +104,9 @@ struct RecoverySupervisor {
             }
             clearDegradedState()
             recoveryState = .recovering
-            scheduler.wait(seconds: Self.monitorInterval)
+            if !livenessMonitor.waitForAppExit() {
+                scheduler.wait(seconds: Self.monitorInterval)
+            }
             return true
         }
 

@@ -14,6 +14,6 @@
         <false/>
     </dict>
     <key>ProcessType</key>
-    <string>Interactive</string>
+    <string>Adaptive</string>
 </dict>
 </plist>

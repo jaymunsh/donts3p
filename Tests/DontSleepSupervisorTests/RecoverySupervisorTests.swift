@@ -102,6 +102,28 @@ struct RecoverySupervisorTests {
         #expect(!(AppLivenessMonitor(runLockURL: lockURL, lockProbe: AdvisoryLockProbe()).appIsAlive()))
     }
 
+    @Test func testWaitForAppExitBlocksUntilAnotherProcessReleasesTheRunLock() throws {
+        let lockURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        FileManager.default.createFile(atPath: lockURL.path, contents: Data())
+        defer { try? FileManager.default.removeItem(at: lockURL) }
+        // POSIX record locks are per process, so the holder must be another process.
+        let holder = Process()
+        holder.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
+        holder.arguments = ["-MFcntl", "-e", "open(my $f, '+<', $ARGV[0]) or die; fcntl($f, F_SETLK, pack('q q l s s', 0, 0, 0, F_WRLCK, SEEK_SET)) or die; $| = 1; print \"locked\\n\"; select(undef, undef, undef, 0.4);", lockURL.path]
+        let output = Pipe()
+        holder.standardOutput = output
+        try holder.run()
+        _ = output.fileHandleForReading.availableData // wait until the lock is held
+
+        let monitor = AppLivenessMonitor(runLockURL: lockURL, lockProbe: AdvisoryLockProbe())
+        #expect(monitor.appIsAlive())
+        let start = Date()
+        #expect(monitor.waitForAppExit())
+        #expect(Date().timeIntervalSince(start) > 0.2)
+        #expect(!monitor.appIsAlive())
+        holder.waitUntilExit()
+    }
+
     @Test func testLiveLockSuppressesRecovery() {
         #expect(AppLivenessMonitor(runLockURL: url("live.lock"), lockProbe: FixedLockProbe(true)).appIsAlive())
     }
