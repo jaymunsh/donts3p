@@ -41,60 +41,61 @@ private func formattedDuration(since startDate: Date?, now: Date = Date()) -> St
     let minutes = totalMinutes % 60
     return hours > 0 ? "\(hours)h \(minutes)m" : "\(minutes)m"
 }
-private func compactStatusIcon(state: Donts3pStatusIconState) -> NSImage {
-    let image = NSImage(size: NSSize(width: 22, height: 18))
-    image.lockFocus()
-    NSColor.black.setStroke()
+func compactStatusIcon(state: Donts3pStatusIconState) -> NSImage {
+    // A drawing handler re-renders at each display's backing scale instead of
+    // rasterising once at creation like lockFocus.
+    let image = NSImage(size: NSSize(width: 22, height: 18), flipped: false) { _ in
+        NSColor.black.setStroke()
 
-    let z = NSBezierPath()
-    z.move(to: NSPoint(x: 3.2, y: 14))
-    z.line(to: NSPoint(x: 12.2, y: 14))
-    z.line(to: NSPoint(x: 3.2, y: 4.5))
-    z.line(to: NSPoint(x: 12.2, y: 4.5))
-    z.lineWidth = 1.45
-    z.lineCapStyle = .round
-    z.lineJoinStyle = .miter
-    z.stroke()
+        let z = NSBezierPath()
+        z.move(to: NSPoint(x: 3.2, y: 14))
+        z.line(to: NSPoint(x: 12.2, y: 14))
+        z.line(to: NSPoint(x: 3.2, y: 4.5))
+        z.line(to: NSPoint(x: 12.2, y: 4.5))
+        z.lineWidth = 1.45
+        z.lineCapStyle = .round
+        z.lineJoinStyle = .miter
+        z.stroke()
 
-    let superscript = NSAttributedString(
-        string: "3",
-        attributes: [
-            .font: NSFont.monospacedSystemFont(ofSize: 6.8, weight: .semibold),
-            .foregroundColor: NSColor.black,
-        ]
-    )
-    superscript.draw(at: NSPoint(x: 14.1, y: 9.5))
+        let superscript = NSAttributedString(
+            string: "3",
+            attributes: [
+                .font: NSFont.monospacedSystemFont(ofSize: 6.8, weight: .semibold),
+                .foregroundColor: NSColor.black,
+            ]
+        )
+        superscript.draw(at: NSPoint(x: 14.1, y: 9.5))
 
-    let badgeFrame = NSRect(x: 11.8, y: 0, width: 10, height: 10)
-    let badgeKnockout = NSBezierPath(ovalIn: badgeFrame.insetBy(dx: -0.7, dy: -0.7))
-    NSGraphicsContext.current?.saveGraphicsState()
-    NSGraphicsContext.current?.compositingOperation = .copy
-    NSColor.clear.setFill()
-    badgeKnockout.fill()
-    NSGraphicsContext.current?.restoreGraphicsState()
+        let badgeFrame = NSRect(x: 11.8, y: 0, width: 10, height: 10)
+        let badgeKnockout = NSBezierPath(ovalIn: badgeFrame.insetBy(dx: -0.7, dy: -0.7))
+        NSGraphicsContext.current?.saveGraphicsState()
+        NSGraphicsContext.current?.compositingOperation = .copy
+        NSColor.clear.setFill()
+        badgeKnockout.fill()
+        NSGraphicsContext.current?.restoreGraphicsState()
 
-    NSColor.black.setStroke()
-    let circle = NSBezierPath(ovalIn: badgeFrame)
-    circle.lineWidth = 1.2
-    circle.stroke()
+        NSColor.black.setStroke()
+        let circle = NSBezierPath(ovalIn: badgeFrame)
+        circle.lineWidth = 1.2
+        circle.stroke()
 
-    let badge = NSBezierPath()
-    if state == .active {
-        badge.move(to: NSPoint(x: 13.9, y: 5))
-        badge.line(to: NSPoint(x: 16.1, y: 3))
-        badge.line(to: NSPoint(x: 19.9, y: 7))
-    } else {
-        badge.move(to: NSPoint(x: 14.2, y: 3))
-        badge.line(to: NSPoint(x: 19.4, y: 7))
-        badge.move(to: NSPoint(x: 19.4, y: 3))
-        badge.line(to: NSPoint(x: 14.2, y: 7))
+        let badge = NSBezierPath()
+        if state == .active {
+            badge.move(to: NSPoint(x: 13.9, y: 5))
+            badge.line(to: NSPoint(x: 16.1, y: 3))
+            badge.line(to: NSPoint(x: 19.9, y: 7))
+        } else {
+            badge.move(to: NSPoint(x: 14.2, y: 3))
+            badge.line(to: NSPoint(x: 19.4, y: 7))
+            badge.move(to: NSPoint(x: 19.4, y: 3))
+            badge.line(to: NSPoint(x: 14.2, y: 7))
+        }
+        badge.lineWidth = 1.35
+        badge.lineCapStyle = .round
+        badge.lineJoinStyle = .round
+        badge.stroke()
+        return true
     }
-    badge.lineWidth = 1.35
-    badge.lineCapStyle = .round
-    badge.lineJoinStyle = .round
-    badge.stroke()
-
-    image.unlockFocus()
     image.isTemplate = true
     return image
 }
@@ -117,7 +118,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     private func installStatusItem() {
-        let item = NSStatusBar.system.statusItem(withLength: 24)
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem = item
         item.isVisible = true
         menu.delegate = self

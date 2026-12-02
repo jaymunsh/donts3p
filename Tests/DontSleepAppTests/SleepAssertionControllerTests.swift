@@ -1,3 +1,4 @@
+import AppKit
 import IOKit.pwr_mgt
 import Foundation
 import Testing
@@ -104,4 +105,25 @@ private final class VanishingAssertionProvider: SleepAssertionProviding {
     func create() throws -> IOPMAssertionID { defer { next += 1 }; active.insert(next); return next }
     func release(_ id: IOPMAssertionID) throws { released.append(id); active.remove(id) }
     func isOwnedAssertionActive(_ id: IOPMAssertionID) throws -> Bool { active.contains(id) }
+}
+
+@MainActor
+struct StatusIconRenderingTests {
+    @Test func testIconsRenderAtRetinaScale() throws {
+        for state in [Donts3pStatusIconState.active, .inactive] {
+            let image = compactStatusIcon(state: state)
+            let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 44, pixelsHigh: 36, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            rep.size = image.size
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            image.draw(in: NSRect(origin: .zero, size: image.size))
+            NSGraphicsContext.restoreGraphicsState()
+            if let path = ProcessInfo.processInfo.environment["DONTS3P_ICON_DUMP"] {
+                try rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(path)-\(state).png"))
+            }
+            let drawn = (0..<44).contains { x in (0..<36).contains { y in (rep.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.5 } }
+            #expect(image.isTemplate)
+            #expect(drawn)
+        }
+    }
 }
