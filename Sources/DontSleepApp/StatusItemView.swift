@@ -1,4 +1,3 @@
-import SwiftUI
 import AppKit
 import Combine
 import ServiceManagement
@@ -18,24 +17,6 @@ enum Donts3pStatusIconState: Equatable {
         case .active: "donts3p: sleep prevention active"
         case .inactive: "donts3p: sleep prevention inactive"
         }
-    }
-
-    var badgeSymbolName: String {
-        switch self {
-        case .active: "checkmark.circle.fill"
-        case .inactive: "xmark.circle.fill"
-        }
-    }
-}
-
-struct Donts3pStatusIcon: View {
-    let observation: AssertionObservation
-
-    var body: some View {
-        let state = Donts3pStatusIconState(observation: observation)
-        Text(state == .active ? "Z³✓⃝" : "Z³×⃝")
-            .font(.system(size: 15, weight: .semibold, design: .rounded))
-            .accessibilityLabel(state.accessibilityLabel)
     }
 }
 
@@ -283,50 +264,5 @@ final class StatusBarController: NSObject, NSMenuDelegate {
 
     @objc private func quitApplication() {
         model.quit()
-    }
-}
-
-struct StatusItemView: View {
-    @ObservedObject var model: AppModel
-
-    var body: some View {
-        Text("donts3p")
-        Text(model.isProtected ? "Sleep prevention active" : "Sleep prevention inactive")
-        Text("Closed-lid sleep prevention is unavailable.")
-        if let diagnostic = model.terminalOffDiagnostic {
-            Text(diagnostic)
-        }
-        Divider()
-        Text("Labs: System sleep override \(labsStateLabel)")
-        Text("May not prevent closed-lid sleep.")
-        if let diagnostic = model.systemSleepOverrideDiagnostic {
-            Text(diagnostic)
-        }
-        Button(model.hasPendingSystemSleepOverrideRestore ? "Restore system sleep setting" : "Enable system sleep override") {
-            if model.hasPendingSystemSleepOverrideRestore {
-                model.restoreSystemSleepOverride()
-            } else {
-                model.requestSystemSleepOverrideEnable()
-            }
-        }
-        if model.isSystemSleepOverrideWarningVisible {
-            Text("Changes a persistent system-wide setting; AC power is required and heat or battery drain may increase. Ensure ventilation and never use this while the Mac is in a bag.")
-            Button("Confirm experimental override") { model.confirmSystemSleepOverrideEnable() }
-            Button("Cancel") { model.cancelSystemSleepOverrideEnable() }
-        }
-        Button(model.desiredActive ? "Turn Off" : "Turn On") {
-            model.desiredActive ? model.disable() : model.enableAndActivate()
-        }
-        Button("Quit") { model.quit() }
-    }
-
-    private var labsStateLabel: String {
-        if model.hasPendingSystemSleepOverrideRestore { return "Restore pending" }
-        switch model.systemSleepOverrideObservedState {
-        case .off: return "Off"
-        case .enabled: return "Enabled externally"
-        case .mixed: return "Mixed"
-        case .unknown: return "Unknown"
-        }
     }
 }

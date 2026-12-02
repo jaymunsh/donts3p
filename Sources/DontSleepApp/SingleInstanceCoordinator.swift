@@ -4,7 +4,6 @@ import DontSleepShared
 
 protocol InstanceLocking: AnyObject {
     func acquire() -> Bool
-    func release()
 }
 
 private func monotonicDeadline(after timeout: TimeInterval) -> UInt64 {
@@ -268,5 +267,4 @@ final class SingleInstanceCoordinator {
 
     init(lock: InstanceLocking = FileInstanceLock(), requester: ActivationRequesting = UnixSocketActivationRequester()) { self.lock = lock; self.requester = requester }
     func acquire(recovery: Bool) -> Acquisition { if lock.acquire() { return .owner }; return recovery ? .recoveryLoser : .forwarded(requester.enableAndActivate(timeout: 1)) }
-    func release() { lock.release() }
 }

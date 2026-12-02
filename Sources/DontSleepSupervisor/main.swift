@@ -60,7 +60,7 @@ struct RecoverySupervisor {
         leaseDurationTicks: UInt64 = RecoverySupervisor.defaultLeaseDurationTicks()
     ) {
         self.intentStore = IntentMarkerStore(homeDirectory: homeDirectory, fileSystem: fileSystem)
-        self.livenessMonitor = AppLivenessMonitor(homeDirectory: homeDirectory, fileSystem: fileSystem)
+        self.livenessMonitor = AppLivenessMonitor(homeDirectory: homeDirectory)
         self.leaseStore = RecoveryLaunchLeaseStore(homeDirectory: homeDirectory, fileSystem: fileSystem, clock: clock, bootIdentifier: bootIdentifier)
         self.launcher = launcher
         self.scheduler = scheduler

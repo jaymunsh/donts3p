@@ -2,14 +2,12 @@ import SwiftUI
 
 @main
 struct Donts3pApp: App {
-    @StateObject private var model: AppModel
     private let instance = SingleInstanceCoordinator()
     private let activationListener: ActivationListener
     private static var retainedStatusBarController: StatusBarController?
 
     init() {
         let model = AppModel()
-        _model = StateObject(wrappedValue: model)
         Self.retainedStatusBarController = StatusBarController(model: model)
         let recovery = RecoveryManager.isRecoveryLaunch()
         activationListener = ActivationListener {

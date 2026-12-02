@@ -33,14 +33,9 @@ struct AppLivenessMonitor: AppLivenessMonitoring {
     let lockProbe: AdvisoryLockProbing
     let runLockURL: URL
 
-    init(homeDirectory: URL, fileSystem: SupervisorFileSystem = LocalSupervisorFileSystem()) {
+    init(homeDirectory: URL) {
         self.lockProbe = AdvisoryLockProbe()
         self.runLockURL = LaunchAgentContract.runLockURL(homeDirectory: homeDirectory)
-    }
-
-    init(runLockURL: URL, fileSystem: SupervisorFileSystem) {
-        self.lockProbe = AdvisoryLockProbe()
-        self.runLockURL = runLockURL
     }
 
     init(runLockURL: URL, lockProbe: AdvisoryLockProbing) {

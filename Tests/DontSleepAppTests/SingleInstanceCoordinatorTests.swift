@@ -62,5 +62,5 @@ private func shortTemporaryHome() -> URL {
     URL(fileURLWithPath: "/tmp/d3p-\(UUID().uuidString.prefix(8))", isDirectory: true)
 }
 
-private final class Lock: InstanceLocking { let acquires: Bool; init(acquires: Bool) { self.acquires = acquires }; func acquire() -> Bool { acquires }; func release() {} }
+private final class Lock: InstanceLocking { let acquires: Bool; init(acquires: Bool) { self.acquires = acquires }; func acquire() -> Bool { acquires } }
 private final class Requester: ActivationRequesting { let reply: ActivationReply?; var called = false; init(reply: ActivationReply?) { self.reply = reply }; func enableAndActivate(timeout: TimeInterval) -> ActivationReply? { called = true; return reply } }

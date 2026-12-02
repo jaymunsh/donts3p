@@ -65,7 +65,7 @@ struct SleepAssertionControllerTests {
         let now = Date()
         let state = Donts3pStatusIconState(observation: AssertionObservation(state: .active, sampledAt: now), now: now)
 
-        #expect(state.badgeSymbolName == "checkmark.circle.fill")
+        #expect(state == .active)
         #expect(state.accessibilityLabel == "donts3p: sleep prevention active")
     }
 
@@ -74,7 +74,7 @@ struct SleepAssertionControllerTests {
         let stale = Donts3pStatusIconState(observation: AssertionObservation(state: .active, sampledAt: now.addingTimeInterval(-36)), now: now)
         let failed = Donts3pStatusIconState(observation: AssertionObservation(state: .failed("create"), sampledAt: now), now: now)
 
-        #expect(stale.badgeSymbolName == "xmark.circle.fill")
+        #expect(stale == .inactive)
         #expect(failed.accessibilityLabel == "donts3p: sleep prevention inactive")
     }
     @Test func testDonts3pLaunchAgentContractUsesFixedCurrentAndLegacyPaths() {
