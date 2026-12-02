@@ -194,11 +194,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         lid.isEnabled = false
         menu.addItem(lid)
 
-        if model.isBatteryWarningVisible {
-            let battery = NSMenuItem(title: "Running on battery", action: nil, keyEquivalent: "")
-            battery.isEnabled = false
-            menu.addItem(battery)
-        }
         if let diagnostic = model.terminalOffDiagnostic {
             let diagnosticItem = NSMenuItem(title: diagnostic, action: nil, keyEquivalent: "")
             diagnosticItem.isEnabled = false
@@ -298,9 +293,6 @@ struct StatusItemView: View {
         Text("donts3p")
         Text(model.isProtected ? "Sleep prevention active" : "Sleep prevention inactive")
         Text("Closed-lid sleep prevention is unavailable.")
-        if model.isBatteryWarningVisible {
-            Text("Running on battery")
-        }
         if let diagnostic = model.terminalOffDiagnostic {
             Text(diagnostic)
         }

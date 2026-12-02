@@ -25,40 +25,6 @@ struct AppModelTests {
         #expect(model.desiredActive)
         #expect(events.events == ["intent:true", "recovery:enable", "create"])
     }
-    @Test func testFirstNormalLaunchPublishesBatteryWarningSynchronously() {
-        let warningStore = Warnings()
-        let model = AppModel(
-            controller: SleepAssertionController(provider: AssertionProvider(events: EventLog())),
-            intentStore: Intent(stored: nil),
-            recoveryManager: Recovery(),
-            powerSourceMonitor: PowerSourceMonitor(provider: Battery(), store: warningStore, bootID: "boot"),
-            systemSleepOverrideController: NoOverride(),
-            terminator: Terminator()
-        )
-
-        model.launch(recovery: false)
-
-        #expect(model.isBatteryWarningVisible)
-        #expect(warningStore.warned)
-    }
-
-    @Test func testFirstNormalLaunchPublishesMissingBootIDDiagnosticSynchronously() {
-        let model = AppModel(
-            controller: SleepAssertionController(provider: AssertionProvider(events: EventLog())),
-            intentStore: Intent(stored: nil),
-            recoveryManager: Recovery(),
-            powerSourceMonitor: PowerSourceMonitor(provider: Battery(), store: Warnings(), bootSessionIdentifier: MissingBootID()),
-            systemSleepOverrideController: NoOverride(),
-            terminator: Terminator()
-        )
-
-        model.launch(recovery: false)
-
-        #expect(model.isBatteryWarningVisible)
-        #expect(model.terminalOffDiagnostic == "Unable to determine the current boot session; battery warnings will not be deduplicated.")
-    }
-
-
     @Test func testNormalLaunchWithStoredFalsePerformsFullEnable() {
         let events = EventLog()
         let intent = Intent(stored: false, events: events)
@@ -128,7 +94,6 @@ struct AppModelTests {
             controller: SleepAssertionController(provider: FlakyAssertionProvider(events: events, failures: 4)),
             intentStore: Intent(stored: true, events: events),
             recoveryManager: Recovery(events: events),
-            powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"),
             systemSleepOverrideController: NoOverride(),
             terminator: Terminator(events: events)
         )
@@ -163,7 +128,6 @@ struct AppModelTests {
             controller: SleepAssertionController(provider: provider),
             intentStore: Intent(stored: true, events: events),
             recoveryManager: Recovery(events: events),
-            powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"),
             systemSleepOverrideController: NoOverride(),
             terminator: Terminator(events: events)
         )
@@ -181,7 +145,6 @@ struct AppModelTests {
             controller: SleepAssertionController(provider: AssertionProvider(events: EventLog())),
             intentStore: Intent(stored: true),
             recoveryManager: Recovery(),
-            powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"),
             systemSleepOverrideController: override,
             terminator: Terminator()
         )
@@ -196,7 +159,7 @@ struct AppModelTests {
     }
 
     private func makeModel(intent: Intent, recovery: Recovery, terminator: Terminator = Terminator(), events: EventLog = EventLog()) -> AppModel {
-        AppModel(controller: SleepAssertionController(provider: AssertionProvider(events: events)), intentStore: intent, recoveryManager: recovery, powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"), systemSleepOverrideController: NoOverride(), terminator: terminator)
+        AppModel(controller: SleepAssertionController(provider: AssertionProvider(events: events)), intentStore: intent, recoveryManager: recovery, systemSleepOverrideController: NoOverride(), terminator: terminator)
     }
 }
 
@@ -246,14 +209,6 @@ private final class FailingOverride: SystemSleepOverrideControlling, @unchecked 
     }
     func restore() throws {}
 }
-private final class AC: PowerSourceProviding { func powerSourceState() -> PowerSourceState { .AC } }
-private final class Warnings: BatteryWarningStoring {
-    var warned = false
-    func warnedOnBattery(bootID: String) -> Bool { warned }
-    func setWarnedOnBattery(_ warned: Bool, bootID: String) { self.warned = warned }
-}
-private final class Battery: PowerSourceProviding { func powerSourceState() -> PowerSourceState { .battery } }
-private final class MissingBootID: BootSessionIdentifying { func bootSessionID() -> String? { nil } }
 private final class Terminator: ProcessTerminating { let events: EventLog?; init(events: EventLog? = nil) { self.events = events }; func terminate() { events?.events.append("terminate") } }
 private final class AssertionProvider: SleepAssertionProviding {
     let events: EventLog; init(events: EventLog) { self.events = events }

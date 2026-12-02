@@ -18,7 +18,6 @@ struct ApplicationTerminator: ProcessTerminating {
 @MainActor
 final class AppModel: ObservableObject {
     @Published private(set) var desiredActive = false
-    @Published private(set) var isBatteryWarningVisible = false
     @Published private(set) var terminalOffDiagnostic: String?
     @Published private(set) var observation: AssertionObservation
     @Published private(set) var isSystemSleepOverrideWarningVisible = false
@@ -30,7 +29,6 @@ final class AppModel: ObservableObject {
     let controller: SleepAssertionController
     private let intentStore: IntentStoring
     private let recoveryManager: RecoveryManaging
-    private let powerSourceMonitor: PowerSourceMonitor
     private let terminator: ProcessTerminating
     private let systemSleepOverrideController: SystemSleepOverrideControlling
     private var releaseRetryIndex = 0
@@ -43,11 +41,10 @@ final class AppModel: ObservableObject {
     private var hasTerminated = false
     private var isSystemSleepOverrideBusy = false
 
-    init(controller: SleepAssertionController = SleepAssertionController(), intentStore: IntentStoring = IntentStore(), recoveryManager: RecoveryManaging = RecoveryManager(), powerSourceMonitor: PowerSourceMonitor = PowerSourceMonitor(), systemSleepOverrideController: SystemSleepOverrideControlling = SystemSleepOverrideController(), terminator: ProcessTerminating = ApplicationTerminator()) {
+    init(controller: SleepAssertionController = SleepAssertionController(), intentStore: IntentStoring = IntentStore(), recoveryManager: RecoveryManaging = RecoveryManager(), systemSleepOverrideController: SystemSleepOverrideControlling = SystemSleepOverrideController(), terminator: ProcessTerminating = ApplicationTerminator()) {
         self.controller = controller
         self.intentStore = intentStore
         self.recoveryManager = recoveryManager
-        self.powerSourceMonitor = powerSourceMonitor
         self.systemSleepOverrideController = systemSleepOverrideController
         self.terminator = terminator
         self.observation = controller.observation
@@ -71,7 +68,6 @@ final class AppModel: ObservableObject {
                 desiredActive = true
                 controller.enable()
                 refreshObservation()
-                refreshPowerSource()
             } else {
                 enableAndActivate()
             }
@@ -110,7 +106,6 @@ final class AppModel: ObservableObject {
         controller.enable()
         refreshObservation()
         scheduleCreateRetryIfNeeded()
-        refreshPowerSource()
     }
 
     var loginRecoveryStatus: LoginRecoveryStatus { recoveryManager.status }
@@ -203,7 +198,6 @@ final class AppModel: ObservableObject {
     func handleWakeOrActivation() {
         refreshObservation()
         if desiredActive { scheduleCreateRetryIfNeeded() }
-        refreshPowerSource()
     }
 
     private func installLifecycle() {
@@ -217,9 +211,6 @@ final class AppModel: ObservableObject {
                 Task { @MainActor in self?.handleWakeOrActivation() }
             }
         ]
-        powerSourceMonitor.startObserving { [weak self] in
-            Task { @MainActor in self?.refreshPowerSource() }
-        }
         samplingTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.handleWakeOrActivation() }
         }
@@ -229,13 +220,6 @@ final class AppModel: ObservableObject {
     private func refreshObservation() {
         controller.sample()
         observation = controller.observation
-    }
-
-    private func refreshPowerSource() {
-        isBatteryWarningVisible = powerSourceMonitor.sample()
-        if powerSourceMonitor.bootIDUnavailable {
-            terminalOffDiagnostic = "Unable to determine the current boot session; battery warnings will not be deduplicated."
-        }
     }
 
     private func scheduleCreateRetryIfNeeded() {
