@@ -15,7 +15,9 @@ public struct AssertionObservation: Equatable, Sendable {
         self.sampledAt = sampledAt
     }
 
-    public func isFreshActive(now: Date = Date(), maximumAge: TimeInterval = 35) -> Bool {
+    /// The app samples every 30 s with 5 s timer tolerance; 65 s allows one late
+    /// or coalesced sample (App Nap) before a healthy assertion is shown as stale.
+    public func isFreshActive(now: Date = Date(), maximumAge: TimeInterval = 65) -> Bool {
         guard case .active = state, maximumAge >= 0 else { return false }
 
         let age = now.timeIntervalSince(sampledAt)

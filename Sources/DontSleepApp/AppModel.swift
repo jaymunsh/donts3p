@@ -214,6 +214,7 @@ final class AppModel: ObservableObject {
         samplingTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.handleWakeOrActivation() }
         }
+        samplingTimer?.tolerance = 5
         if desiredActive { scheduleCreateRetryIfNeeded() } else { scheduleReleaseRetryIfNeeded() }
     }
 

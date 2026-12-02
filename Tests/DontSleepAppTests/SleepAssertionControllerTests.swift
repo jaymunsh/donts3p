@@ -72,7 +72,7 @@ struct SleepAssertionControllerTests {
 
     @Test func testStatusIconMapsStaleAndFailedObservationsToX() {
         let now = Date()
-        let stale = Donts3pStatusIconState(observation: AssertionObservation(state: .active, sampledAt: now.addingTimeInterval(-36)), now: now)
+        let stale = Donts3pStatusIconState(observation: AssertionObservation(state: .active, sampledAt: now.addingTimeInterval(-66)), now: now)
         let failed = Donts3pStatusIconState(observation: AssertionObservation(state: .failed("create"), sampledAt: now), now: now)
 
         #expect(stale == .inactive)
