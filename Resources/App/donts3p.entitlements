@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<!--
+  Hardened runtime entitlements for Developer ID builds. Intentionally empty:
+  donts3p loads no third-party libraries, needs no JIT or unsigned memory, and
+  sends no Apple Events (Labs runs /usr/bin/osascript as a child process, which
+  shows the administrator prompt itself). Add keys here only with a reason.
+-->
+<dict/>
+</plist>

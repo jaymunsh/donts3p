@@ -38,7 +38,7 @@ plutil -lint "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist
 sign_identity="${DONTS3P_SIGN_IDENTITY:--}"
 sign_options=()
 if [[ "$sign_identity" != "-" ]]; then
-    sign_options=(--options runtime --timestamp)
+    sign_options=(--options runtime --timestamp --entitlements "$repo_root/Resources/App/donts3p.entitlements")
 fi
 sign_targets=("$app_path/Contents/MacOS/donts3p" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor")
 if [[ "$sign_identity" != "-" ]]; then
@@ -47,6 +47,12 @@ if [[ "$sign_identity" != "-" ]]; then
     sign_targets+=("$app_path/Contents/Library/Helpers/donts3pRecoveryLauncher")
 fi
 for target in "${sign_targets[@]}" "$app_path"; do
-    codesign --force --sign "$sign_identity" ${sign_options[@]+"${sign_options[@]}"} "$target" >&2
+    # Fixed identifiers keep a Developer ID code requirement (team + identifier) stable across builds.
+    identifier="org.donts3p"
+    case "$target" in
+        */donts3pRecoverySupervisor) identifier="org.donts3p.recovery-supervisor" ;;
+        */donts3pRecoveryLauncher) identifier="org.donts3p.recovery-launcher" ;;
+    esac
+    codesign --force --sign "$sign_identity" --identifier "$identifier" ${sign_options[@]+"${sign_options[@]}"} "$target" >&2
 done
 printf '%s\n' "$app_path"

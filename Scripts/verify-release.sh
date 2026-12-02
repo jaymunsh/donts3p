@@ -163,4 +163,4 @@ if [[ -f "$release_input" && "${release_input##*.}" == "zip" ]]; then
     [[ "$archive_entries" == *"donts3p.app/Contents/Resources/SourceURL.txt"* ]]
 fi
 
-printf 'Verified ad-hoc arm64 release: %s\n' "$release_input"
+printf 'Verified arm64 release: %s\n' "$release_input"

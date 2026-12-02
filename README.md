@@ -137,17 +137,24 @@ Scripts/verify-release.sh release/donts3p-macos-arm64.zip
 
 The package script verifies the app bundle, embedded recovery agent, signatures, and extracted archive before reporting success.
 
-### Developer ID signing (optional)
+### Signed and notarized release
 
-Releases are ad-hoc signed, so every build has a new code identity and users may need to approve Gatekeeper and the background item again after updating. With an Apple Developer Program membership the same scripts can produce a signed, notarized build:
+Releases are ad-hoc signed by default. With an Apple Developer Program membership, one command builds a Developer ID signed (hardened runtime, secure timestamp), notarized, and stapled release:
 
 ```sh
-DONTS3P_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" Scripts/package-adhoc.sh
-xcrun notarytool submit release/donts3p-macos-arm64.zip --keychain-profile <profile> --wait
-xcrun stapler staple build/donts3p.app   # then re-create the ZIP from the stapled app
+Scripts/release-signed.sh "Developer ID Application: Your Name (TEAMID)" donts3p-notary
 ```
 
-This path signs with hardened runtime and a secure timestamp but has not been exercised yet (no Developer ID certificate was available); expect to verify Labs' `osascript` prompt and the recovery agent under hardened runtime before the first notarized release.
+One-time setup:
+
+1. Join the [Apple Developer Program](https://developer.apple.com/programs/) (paid, yearly).
+2. Create a **Developer ID Application** certificate (Xcode → Settings → Accounts → Manage Certificates → + → Developer ID Application, or developer.apple.com → Certificates) and keep it with its private key in the login keychain. `security find-identity -v -p codesigning` must list it.
+3. Create an app-specific password at [account.apple.com](https://account.apple.com) → Sign-In and Security → App-Specific Passwords, then store notary credentials once:
+   ```sh
+   xcrun notarytool store-credentials donts3p-notary --apple-id <apple-id> --team-id <TEAMID>
+   ```
+
+The script checks the identity and profile first, signs the app and both helpers with fixed identifiers and `Resources/App/donts3p.entitlements` (intentionally empty: no hardened-runtime exceptions are needed), verifies hardened runtime on every executable, submits to the notary service, staples the ticket, checks Gatekeeper with `spctl`, and writes `release/donts3p-macos-arm64.zip`. Signing with hardened runtime and running the launcher → supervisor exec under it were tested with a self-signed certificate; notarization itself needs the real certificate.
 
 ## License
 
