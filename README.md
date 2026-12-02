@@ -99,6 +99,19 @@ For supported closed-lid use, follow Apple's clamshell requirements: connect pow
 
 The app also cannot prevent shutdown, restart, updates, thermal protection, or battery exhaustion.
 
+## Troubleshooting
+
+**Login recovery shows "Needs approval".** Allow donts3p under **System Settings → General → Login Items & Extensions** (the menu has a shortcut). Sleep prevention keeps working meanwhile; only recovery after login or a crash waits for approval.
+
+**Login recovery shows "Unavailable" after installing a downloaded release on macOS 27 or later.** macOS 27 `launchd` refuses property lists that carry the quarantine attribute, which a browser download can leave on the embedded recovery agent. This has not been reproduced yet. Check with:
+
+```sh
+xattr -lr /Applications/donts3p.app | grep quarantine
+launchctl print gui/$(id -u)/org.donts3p.recovery
+```
+
+Building from source avoids the attribute entirely. Please report what you see.
+
 ## Uninstall
 
 Quit donts3p, then run:
