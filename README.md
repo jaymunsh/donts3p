@@ -103,6 +103,8 @@ The app also cannot prevent shutdown, restart, updates, thermal protection, or b
 
 **Login recovery shows "Needs approval".** Allow donts3p under **System Settings → General → Login Items & Extensions** (the menu has a shortcut). Sleep prevention keeps working meanwhile; only recovery after login or a crash waits for approval.
 
+**The menu-bar icon is missing.** On macOS 26 or later, check that donts3p is allowed under **System Settings → Menu Bar**. Opening donts3p again while it runs shows its status and this hint.
+
 **Login recovery shows "Unavailable" after installing a downloaded release on macOS 27 or later.** macOS 27 `launchd` refuses property lists that carry the quarantine attribute, which a browser download can leave on the embedded recovery agent. This has not been reproduced yet. Check with:
 
 ```sh
