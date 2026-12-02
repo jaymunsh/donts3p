@@ -82,7 +82,7 @@ struct RecoverySupervisor {
 
     func run() -> SupervisorResult {
         var ownedLease: RecoveryLaunchLease?
-        var recoveryState: RecoveryState = fileSystem.fileExists(at: degradedStateURL) ? .degraded : .recovering
+        var recoveryState: RecoveryState = degradedStateIsFromCurrentBoot() ? .degraded : .recovering
 
         do {
             // The loop never returns to a run loop, so each pass drains its own
@@ -167,6 +167,20 @@ struct RecoverySupervisor {
 
         scheduler.wait(seconds: Self.monitorInterval)
         return true
+    }
+
+    /// A degraded record only suppresses recovery for the boot that produced it;
+    /// otherwise one failed login launch would disable recovery permanently.
+    private func degradedStateIsFromCurrentBoot() -> Bool {
+        guard fileSystem.fileExists(at: degradedStateURL) else { return false }
+        if let data = try? fileSystem.readData(at: degradedStateURL),
+           let state = try? JSONDecoder().decode(DegradedRecoveryState.self, from: data),
+           let bootID = try? leaseStore.bootIdentifier.bootIdentifier(),
+           state.bootID == bootID {
+            return true
+        }
+        clearDegradedState()
+        return false
     }
 
     private func clearDegradedState() {

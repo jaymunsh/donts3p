@@ -218,7 +218,7 @@ struct RecoverySupervisorTests {
         let intentURL = root.appendingPathComponent("intent")
         let fs = MemoryFileSystem(files: [
             intentURL: Data("enabled".utf8),
-            root.appendingPathComponent("degraded"): Data("previous failure".utf8)
+            root.appendingPathComponent("degraded"): degradedRecord(bootID: "boot")
         ])
         let scheduler = FakeScheduler { _ in
             fs.files[intentURL] = Data("disabled".utf8)
@@ -229,6 +229,32 @@ struct RecoverySupervisorTests {
         #expect(launcher.calls == 0)
     }
 
+
+    @Test func testDegradedStateFromEarlierBootIsClearedAndRecoveryRetried() {
+        let root = url("stale-degraded")
+        let degradedURL = root.appendingPathComponent("degraded")
+        let fs = MemoryFileSystem(files: [
+            root.appendingPathComponent("intent"): Data("enabled".utf8),
+            degradedURL: degradedRecord(bootID: "earlier-boot")
+        ])
+        let launcher = FakeLauncher(results: [true])
+
+        #expect(makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher).run() == .success)
+        #expect(launcher.calls == 1)
+        #expect(!fs.fileExists(at: degradedURL))
+    }
+
+    @Test func testUnreadableDegradedStateDoesNotSuppressRecovery() {
+        let root = url("unreadable-degraded")
+        let fs = MemoryFileSystem(files: [
+            root.appendingPathComponent("intent"): Data("enabled".utf8),
+            root.appendingPathComponent("degraded"): Data("previous failure".utf8)
+        ])
+        let launcher = FakeLauncher(results: [true])
+
+        #expect(makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher).run() == .success)
+        #expect(launcher.calls == 1)
+    }
 
     @Test func testDurableWriteSynchronizesFileBeforeRenameAndDirectoryAfterward() throws {
         let operations = RecordingDurableFileOperations()
@@ -263,7 +289,11 @@ struct RecoverySupervisorTests {
     private func url(_ name: String) -> URL { URL(fileURLWithPath: "/tmp/dontsleep-tests/\(name)") }
 }
 
-private struct DegradedState: Decodable {
+private func degradedRecord(bootID: String) -> Data {
+    try! JSONEncoder().encode(DegradedState(lastLaunchFailureType: "LaunchFailure", lastLaunchFailureTimestamp: "2026-12-02T00:00:00Z", attemptCount: 4, bootID: bootID, machContinuousTicks: 1))
+}
+
+private struct DegradedState: Codable {
     let lastLaunchFailureType: String
     let lastLaunchFailureTimestamp: String
     let attemptCount: Int
