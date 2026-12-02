@@ -3,6 +3,7 @@ import AppKit
 import Foundation
 import DontSleepShared
 
+@MainActor
 protocol ProcessTerminating {
     func terminate()
 }
@@ -53,14 +54,6 @@ final class AppModel: ObservableObject {
         self.systemSleepOverrideDiagnostic = systemSleepOverrideController.diagnostic
         self.hasPendingSystemSleepOverrideRestore = systemSleepOverrideController.hasPendingRestore
         self.systemSleepOverrideObservedState = systemSleepOverrideController.observedState
-    }
-
-    deinit {
-        createRetryTimer?.invalidate()
-        releaseRetryTimer?.invalidate()
-        samplingTimer?.invalidate()
-        notificationObservers.forEach(NotificationCenter.default.removeObserver)
-        powerSourceMonitor.stopObserving()
     }
 
     var isProtected: Bool { observation.isFreshActive() }

@@ -142,10 +142,10 @@ struct RecoverySupervisorTests {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let leaseURL = root.appendingPathComponent("lease")
-        let first = RecoveryLaunchLeaseStore(leaseURL: leaseURL, fileSystem: LocalSupervisorFileSystem(), clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("boot"))
-        let second = RecoveryLaunchLeaseStore(leaseURL: leaseURL, fileSystem: LocalSupervisorFileSystem(), clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("boot"))
+        nonisolated(unsafe) let first = RecoveryLaunchLeaseStore(leaseURL: leaseURL, fileSystem: LocalSupervisorFileSystem(), clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("boot"))
+        nonisolated(unsafe) let second = RecoveryLaunchLeaseStore(leaseURL: leaseURL, fileSystem: LocalSupervisorFileSystem(), clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("boot"))
         let resultLock = NSLock()
-        var winners = 0
+        nonisolated(unsafe) var winners = 0 // guarded by resultLock
         DispatchQueue.concurrentPerform(iterations: 2) { index in
             let store = index == 0 ? first : second
             if (try? store.acquire(validForTicks: 30)) != nil {
@@ -258,7 +258,7 @@ private final class SequencedLiveness: AppLivenessMonitoring {
     func appIsAlive() -> Bool { values.isEmpty ? false : values.removeFirst() }
 }
 private final class DelayedOpener: RecoveryApplicationOpening {
-    func openApplication(at url: URL, arguments: [String], completion: @escaping (Error?) -> Void) {
+    func openApplication(at url: URL, arguments: [String], completion: @escaping @Sendable (Error?) -> Void) {
         DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(10)) {
             completion(nil)
         }

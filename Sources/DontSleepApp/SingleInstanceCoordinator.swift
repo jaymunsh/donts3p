@@ -136,7 +136,7 @@ final class FileInstanceLock: InstanceLocking {
     deinit { release() }
 }
 
-enum ActivationReply: Equatable { case enabled, alreadyActive, failed(Int32) }
+enum ActivationReply: Equatable, Sendable { case enabled, alreadyActive, failed(Int32) }
 
 protocol ActivationRequesting { func enableAndActivate(timeout: TimeInterval) -> ActivationReply? }
 
@@ -185,10 +185,10 @@ final class ActivationListener {
     private var descriptor: Int32 = -1
     private var source: DispatchSourceRead?
     private let socketURL: URL
-    private let handler: () -> ActivationReply
+    private let handler: @MainActor @Sendable () -> ActivationReply
     private let requestTimeout: TimeInterval
 
-    init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser, requestTimeout: TimeInterval = 1, handler: @escaping () -> ActivationReply) {
+    init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser, requestTimeout: TimeInterval = 1, handler: @escaping @MainActor @Sendable () -> ActivationReply) {
         socketURL = LaunchAgentContract.activationSocketURL(homeDirectory: homeDirectory)
         self.requestTimeout = requestTimeout
         self.handler = handler
@@ -241,7 +241,8 @@ final class ActivationListener {
                 guard readByte(from: client, until: deadline) == 1 else { return }
 
                 let completion = DispatchSemaphore(value: 0)
-                var reply: ActivationReply?
+                // Written on main before the semaphore signal and read only after it.
+                nonisolated(unsafe) var reply: ActivationReply?
                 DispatchQueue.main.async {
                     guard !deadlineHasExpired(deadline) else {
                         completion.signal()

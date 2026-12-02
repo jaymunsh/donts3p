@@ -20,7 +20,8 @@ struct SingleInstanceCoordinatorTests {
         let home = shortTemporaryHome()
         defer { try? FileManager.default.removeItem(at: home) }
 
-        var handlerCalls = 0
+        // Only the main-queue handler writes; read after the request has finished.
+        nonisolated(unsafe) var handlerCalls = 0
         let listener = ActivationListener(homeDirectory: home, requestTimeout: 0.02) {
             handlerCalls += 1
             return .enabled

@@ -38,7 +38,7 @@ struct SystemBootSessionIdentifier: BootSessionIdentifying {
         guard sysctlbyname("kern.bootsessionuuid", nil, &size, nil, 0) == 0, size > 1 else { return nil }
         var value = [CChar](repeating: 0, count: size)
         guard sysctlbyname("kern.bootsessionuuid", &value, &size, nil, 0) == 0 else { return nil }
-        return String(cString: value)
+        return String(decoding: value.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 }
 
@@ -81,7 +81,7 @@ final class PowerSourceMonitor {
         guard let source = IOPSNotificationCreateRunLoopSource({ context in
             guard let context else { return }
             let monitor = Unmanaged<PowerSourceMonitor>.fromOpaque(context).takeUnretainedValue()
-            DispatchQueue.main.async { monitor.changeHandler?() }
+            monitor.changeHandler?() // The source is scheduled on the main run loop.
         }, context)?.takeRetainedValue() else { return }
         powerSourceRunLoopSource = source
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)

@@ -42,7 +42,7 @@ Approve only this app. Never disable Gatekeeper globally.
 
 ### Build from source
 
-Requirements: Apple Silicon Mac, macOS 14+, Xcode Command Line Tools, and Swift 5.10+.
+Requirements: Apple Silicon Mac, macOS 14+, Xcode Command Line Tools, and Swift 6.0+.
 
 ```sh
 git clone https://github.com/jaymunsh/donts3p.git

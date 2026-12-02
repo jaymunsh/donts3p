@@ -13,11 +13,11 @@ enum RecoveryLaunchError: Error {
 }
 
 protocol RecoveryApplicationOpening {
-    func openApplication(at url: URL, arguments: [String], completion: @escaping (Error?) -> Void)
+    func openApplication(at url: URL, arguments: [String], completion: @escaping @Sendable (Error?) -> Void)
 }
 
 struct LaunchServicesApplicationOpener: RecoveryApplicationOpening {
-    func openApplication(at url: URL, arguments: [String], completion: @escaping (Error?) -> Void) {
+    func openApplication(at url: URL, arguments: [String], completion: @escaping @Sendable (Error?) -> Void) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.arguments = arguments
         configuration.activates = false
@@ -49,7 +49,8 @@ struct LaunchServicesRecoveryLauncher: RecoveryLaunching {
             throw RecoveryLaunchError.applicationMissing
         }
         let semaphore = DispatchSemaphore(value: 0)
-        var launchError: Error?
+        // Written once before the semaphore signal and read only after it.
+        nonisolated(unsafe) var launchError: Error?
         opener.openApplication(at: applicationURL, arguments: [LaunchAgentContract.recoveryArgument]) { error in
             launchError = error
             semaphore.signal()

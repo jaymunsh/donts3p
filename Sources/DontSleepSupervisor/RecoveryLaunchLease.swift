@@ -30,7 +30,7 @@ struct SystemBootIdentifier: BootIdentifying {
         guard sysctlbyname("kern.bootsessionuuid", &bytes, &size, nil, 0) == 0 else {
             throw BootIdentifierError.unavailable
         }
-        return String(cString: bytes)
+        return String(decoding: bytes.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self)
     }
 }
 

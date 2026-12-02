@@ -163,10 +163,6 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             .sink { [weak self] _ in self?.updateButton() }
     }
 
-    deinit {
-        observationCancellable?.cancel()
-    }
-
     private func updateButton() {
         let state = Donts3pStatusIconState(observation: model.observation)
         if state == .active {

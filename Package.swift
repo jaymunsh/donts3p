@@ -1,4 +1,4 @@
-// swift-tools-version: 5.10
+// swift-tools-version: 6.0
 import PackageDescription
 
 // Command Line Tools ship Swift Testing's macro plugin in a subdirectory the
