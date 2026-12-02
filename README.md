@@ -111,14 +111,11 @@ The app also cannot prevent shutdown, restart, updates, thermal protection, or b
 
 **The menu-bar icon is missing.** On macOS 26 or later, check that donts3p is allowed under **System Settings → Menu Bar**. Opening donts3p again while it runs shows its status and this hint.
 
-**Login recovery shows "Unavailable" after installing a downloaded release on macOS 27 or later.** macOS 27 `launchd` refuses property lists that carry the quarantine attribute, which a browser download can leave on the embedded recovery agent. This has not been reproduced yet. Check with:
+**Login recovery shows "Unavailable" after installing a downloaded release.** A quarantined embedded agent plist is not the cause on macOS 27.2: launchd logs `Unknown key for plist importer (key: _Quarantined …)` and still loads and runs the agent (tested with a quarantined `SMAppService` agent). Check what launchd reports:
 
 ```sh
-xattr -lr /Applications/donts3p.app | grep quarantine
-launchctl print gui/$(id -u)/org.donts3p.recovery
+launchctl print gui/$(id -u)/org.donts3p.recovery | grep -E "state|last exit"
 ```
-
-Building from source avoids the attribute entirely. Please report what you see.
 
 ## Uninstall
 
