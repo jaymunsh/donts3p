@@ -35,13 +35,22 @@ struct LaunchServicesRecoveryLauncher: RecoveryLaunching {
     let timeout: DispatchTimeInterval
 
     init(
-        applicationURL: URL = LaunchAgentContract.applicationURL,
+        applicationURL: URL = LaunchServicesRecoveryLauncher.containingApplicationURL() ?? LaunchAgentContract.applicationURL,
         opener: RecoveryApplicationOpening = LaunchServicesApplicationOpener(),
         timeout: DispatchTimeInterval = LaunchServicesRecoveryLauncher.completionTimeout
     ) {
         self.applicationURL = applicationURL
         self.opener = opener
         self.timeout = timeout
+    }
+
+    /// The supervisor ships at donts3p.app/Contents/Library/Helpers, so the app
+    /// it recovers is the bundle four path components above its executable.
+    static func containingApplicationURL(executableURL: URL? = Bundle.main.executableURL) -> URL? {
+        guard let executableURL else { return nil }
+        var url = executableURL.resolvingSymlinksInPath()
+        for _ in 0..<4 { url.deleteLastPathComponent() }
+        return url.pathExtension == "app" ? url : nil
     }
 
     func launchRecovery() throws {

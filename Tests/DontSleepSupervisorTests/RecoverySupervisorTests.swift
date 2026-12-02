@@ -124,6 +124,12 @@ struct RecoverySupervisorTests {
         holder.waitUntilExit()
     }
 
+    @Test func testRecoveryTargetsTheBundleContainingTheSupervisor() {
+        let helper = URL(fileURLWithPath: "/Users/me/Applications/donts3p.app/Contents/Library/Helpers/donts3pRecoverySupervisor")
+        #expect(LaunchServicesRecoveryLauncher.containingApplicationURL(executableURL: helper)?.path == "/Users/me/Applications/donts3p.app")
+        #expect(LaunchServicesRecoveryLauncher.containingApplicationURL(executableURL: URL(fileURLWithPath: "/usr/local/bin/donts3pRecoverySupervisor")) == nil)
+    }
+
     @Test func testLiveLockSuppressesRecovery() {
         #expect(AppLivenessMonitor(runLockURL: url("live.lock"), lockProbe: FixedLockProbe(true)).appIsAlive())
     }
