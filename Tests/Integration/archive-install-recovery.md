@@ -7,7 +7,7 @@ Run these checks against the release archive on macOS 14+ Apple Silicon.
 | R1 | Build graph | `Package.swift` exposes `DontSleepShared`, `donts3p`, and `donts3pRecoverySupervisor` and declares macOS 14 minimum. |
 | R2 | App layout | Archive root contains only `donts3p.app`; the bundle contains Info.plist, GUI executable, supervisor helper, embedded LaunchAgent plist, LICENSE, and SourceURL.txt at their fixed paths. |
 | R3 | Architecture and signature | Both Mach-O executables are arm64 only. Nested executables and outer app pass strict ad-hoc signature verification. |
-| R4 | Plist contract | Bundle ID is `org.donts3p`; LaunchAgent label is `org.donts3p.recovery`; BundleProgram is `Contents/Library/Helpers/donts3pRecoverySupervisor`; RunAtLoad is true; KeepAlive.SuccessfulExit is false; ProcessType is Interactive. |
+| R4 | Plist contract | Bundle ID is `org.donts3p`; LaunchAgent label is `org.donts3p.recovery`; BundleProgram is `Contents/Library/Helpers/donts3pRecoverySupervisor`; RunAtLoad is true; KeepAlive.SuccessfulExit is false; ProcessType is Adaptive. |
 | R5 | Prohibited LaunchAgent configuration | The embedded plist has no Program, ProgramArguments, PathState, shell path, tilde, environment expansion, root-only key, or mutable bundle path. |
 | R6 | Source and license | The archive includes the MIT license and source URL. The source URL resolves to the public project repository before publication. |
 | R7 | Gatekeeper guidance | Documentation instructs a per-app Finder Control-click Open or System Settings approval and never asks users to globally disable Gatekeeper or run `spctl --master-disable`. |

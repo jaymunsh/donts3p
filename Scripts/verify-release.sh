@@ -137,7 +137,7 @@ plutil -lint "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :BundleProgram' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "Contents/Library/Helpers/donts3pRecoverySupervisor" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :RunAtLoad' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "true" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :KeepAlive:SuccessfulExit' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "false" ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :ProcessType' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "Interactive" ]]
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :ProcessType' "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist")" == "Adaptive" ]]
 verify_launch_agent_contract "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist"
 
 for executable in "$app_path/Contents/MacOS/donts3p" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor"; do
