@@ -1,7 +1,6 @@
 import SwiftUI
 import AppKit
 import Combine
-import IOKit.ps
 import ServiceManagement
 import DontSleepShared
 import Foundation
@@ -46,26 +45,12 @@ private struct PowerDashboardSnapshot {
 }
 
 private func currentPowerDashboardSnapshot() -> PowerDashboardSnapshot {
-    guard let snapshot = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
-          let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef] else {
-        return PowerDashboardSnapshot(source: "Unknown", batteryPercentage: nil)
+    let source = switch IOKitPowerSourceProvider().powerSourceState() {
+    case .AC: "Power Adapter"
+    case .battery: "Battery"
+    case .unavailable: "Unknown"
     }
-
-    for source in sources {
-        guard let details = IOPSGetPowerSourceDescription(snapshot, source)?.takeUnretainedValue() as? [String: Any] else {
-            continue
-        }
-        let powerState = details[kIOPSPowerSourceStateKey] as? String
-        let currentCapacity = details[kIOPSCurrentCapacityKey] as? Int
-        let maximumCapacity = details[kIOPSMaxCapacityKey] as? Int
-        let percentage = currentCapacity.flatMap { current in
-            maximumCapacity.flatMap { maximum in maximum > 0 ? Int((Double(current) / Double(maximum) * 100).rounded()) : nil }
-        }
-        let sourceName = powerState == kIOPSACPowerValue ? "Power Adapter" : "Battery"
-        return PowerDashboardSnapshot(source: sourceName, batteryPercentage: percentage)
-    }
-
-    return PowerDashboardSnapshot(source: "Unknown", batteryPercentage: nil)
+    return PowerDashboardSnapshot(source: source, batteryPercentage: IOKitPowerSourceProvider.internalBatteryPercentage())
 }
 
 private func formattedDuration(since startDate: Date?, now: Date = Date()) -> String {
@@ -189,7 +174,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             isProtected ? "● Sleep prevention active" : "● Sleep prevention inactive",
             "  Active for: \(isProtected ? formattedDuration(since: protectedSince) : "—")",
             "  Power: \(power.source)",
-            "  Battery: \(power.batteryPercentage.map { "\($0)%" } ?? "Unknown")",
+            "  Battery: \(power.batteryPercentage.map { "\($0)%" } ?? "—")",
             "  Assertion: \(isProtected ? "Healthy" : "Inactive")",
             "  Login recovery: \(loginRecoveryLabel)",
         ]
