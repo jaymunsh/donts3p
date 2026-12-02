@@ -1,16 +1,31 @@
-import SwiftUI
+import AppKit
 
 @main
-struct Donts3pApp: App {
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
     private let instance = SingleInstanceCoordinator()
-    private let activationListener: ActivationListener
-    private static var retainedStatusBarController: StatusBarController?
+    private var activationListener: ActivationListener?
+    private var statusBarController: StatusBarController?
 
-    init() {
-        let model = AppModel()
-        Self.retainedStatusBarController = StatusBarController(model: model)
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        // NSApplication holds its delegate weakly.
+        withExtendedLifetime(delegate) { app.run() }
+    }
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
         let recovery = RecoveryManager.isRecoveryLaunch()
-        activationListener = ActivationListener {
+        switch instance.acquire(recovery: recovery) {
+        case .owner:
+            break
+        case .forwarded, .recoveryLoser:
+            exit(EXIT_SUCCESS)
+        }
+
+        let model = AppModel()
+        let listener = ActivationListener {
             if model.desiredActive {
                 model.handleWakeOrActivation()
                 NSApp.activate(ignoringOtherApps: true)
@@ -20,19 +35,9 @@ struct Donts3pApp: App {
             NSApp.activate(ignoringOtherApps: true)
             return model.desiredActive ? .enabled : .failed(1)
         }
-        // NSApp does not exist yet inside App.init, so early exits must use exit().
-        switch instance.acquire(recovery: recovery) {
-        case .owner:
-            guard activationListener.start() else { exit(EXIT_FAILURE) }
-            model.launch(recovery: recovery)
-        case .forwarded, .recoveryLoser:
-            exit(EXIT_SUCCESS)
-        }
-    }
-
-    var body: some Scene {
-        Settings {
-            EmptyView()
-        }
+        guard listener.start() else { exit(EXIT_FAILURE) }
+        activationListener = listener
+        statusBarController = StatusBarController(model: model)
+        model.launch(recovery: recovery)
     }
 }
