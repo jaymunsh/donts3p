@@ -30,11 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let reply: ActivationReply
             if model.desiredActive {
                 model.handleWakeOrActivation()
-                NSApp.activate(ignoringOtherApps: true)
                 reply = .alreadyActive
             } else {
                 model.enableAndActivate()
-                NSApp.activate(ignoringOtherApps: true)
                 reply = model.desiredActive ? .enabled : .failed(1)
             }
             // Reply first; the alert runs modally on a later main-loop turn.
