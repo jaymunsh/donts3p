@@ -96,7 +96,7 @@ done
 # Keep each run.lock in place until all other shared state in its namespace is gone:
 # the held descriptors protect those pathnames until they are unlinked last.
 for cleanup_dir in "$state_dir" "$legacy_state_dir"; do
-    for state_file in intent.json recovery.enabled recovery.lease recovery.degraded activate.sock; do
+    for state_file in intent.json recovery.enabled recovery.build recovery.lease recovery.degraded activate.sock; do
         rm -f "$cleanup_dir/$state_file"
     done
 done

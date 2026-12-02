@@ -34,6 +34,10 @@ public enum LaunchAgentContract {
         stateDirectory(homeDirectory: homeDirectory).appendingPathComponent("recovery.lease")
     }
 
+    public static func recoveryBuildStampURL(homeDirectory: URL) -> URL {
+        stateDirectory(homeDirectory: homeDirectory).appendingPathComponent("recovery.build")
+    }
+
     public static func recoveryDegradedURL(homeDirectory: URL) -> URL {
         stateDirectory(homeDirectory: homeDirectory).appendingPathComponent("recovery.degraded")
     }

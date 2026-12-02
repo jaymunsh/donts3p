@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import Security
 import ServiceManagement
 import DontSleepShared
 
@@ -29,6 +30,9 @@ final class RecoveryManager: RecoveryManaging {
     private let markerURL: URL
     private let degradedStateURL: URL
     private let legacyMarkerURL: URL
+    private let buildStampURL: URL
+    /// Code identity of the supervisor this app would register (nil when unknown).
+    private let currentBuild: String?
     private let service: SMAppService
     private let legacyService: SMAppService
     private let fileManager: FileManager
@@ -36,7 +40,9 @@ final class RecoveryManager: RecoveryManaging {
     init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
          fileManager: FileManager = .default,
          service: SMAppService = .agent(plistName: "org.donts3p.recovery.plist"),
-         legacyService: SMAppService = .agent(plistName: "org.dontsleep.recovery.plist")) {
+         legacyService: SMAppService = .agent(plistName: "org.dontsleep.recovery.plist"),
+         currentBuild: String? = RecoveryManager.codeIdentity(of: Bundle.main.bundleURL
+            .appendingPathComponent("Contents/Library/Helpers/donts3pRecoverySupervisor"))) {
         self.markerURL = LaunchAgentContract.intentMarkerURL(homeDirectory: homeDirectory)
         self.degradedStateURL = LaunchAgentContract.recoveryDegradedURL(homeDirectory: homeDirectory)
         self.legacyMarkerURL = homeDirectory
@@ -44,6 +50,8 @@ final class RecoveryManager: RecoveryManaging {
             .appendingPathComponent("Application Support", isDirectory: true)
             .appendingPathComponent(LaunchAgentContract.legacyStateDirectoryName, isDirectory: true)
             .appendingPathComponent("recovery.enabled")
+        self.buildStampURL = LaunchAgentContract.recoveryBuildStampURL(homeDirectory: homeDirectory)
+        self.currentBuild = currentBuild
         self.fileManager = fileManager
         self.service = service
         self.legacyService = legacyService
@@ -65,8 +73,10 @@ final class RecoveryManager: RecoveryManaging {
         do {
             if service.status == .enabled {
                 // A running supervisor already watches an existing marker; re-registering
-                // would only churn the Background Task Management record.
-                if markerExisted { return }
+                // would only churn the Background Task Management record. But launchd pins
+                // the job to the code identity seen at register time, so a replaced binary
+                // fails with EX_CONFIG until the agent is registered again.
+                if markerExisted && isRegisteredBuildCurrent { return }
                 // Without a marker the supervisor has exited; re-register to start it again.
                 try service.unregister()
                 guard service.status != .enabled else {
@@ -76,6 +86,9 @@ final class RecoveryManager: RecoveryManaging {
             try service.register()
             guard service.status == .enabled else {
                 throw RecoveryManagerError.serviceNotEnabled(rollbackError: nil)
+            }
+            if let currentBuild {
+                try? Data(currentBuild.utf8).write(to: buildStampURL, options: .atomic)
             }
         } catch {
             if service.status == .requiresApproval {
@@ -91,6 +104,21 @@ final class RecoveryManager: RecoveryManaging {
                 throw RecoveryManagerError.registrationFailed(primary: primary, rollbackError: error)
             }
         }
+    }
+
+    private var isRegisteredBuildCurrent: Bool {
+        guard let currentBuild else { return true }
+        return (try? String(contentsOf: buildStampURL, encoding: .utf8)) == currentBuild
+    }
+
+    /// The cdhash launchd records for the job; it changes with every ad-hoc build.
+    static func codeIdentity(of url: URL) -> String? {
+        var code: SecStaticCode?
+        var info: CFDictionary?
+        guard SecStaticCodeCreateWithPath(url as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
+              let hash = (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data else { return nil }
+        return hash.map { String(format: "%02x", $0) }.joined()
     }
 
     private func writeMarker() throws {
@@ -149,6 +177,7 @@ final class RecoveryManager: RecoveryManaging {
         if service.status == .enabled || service.status == .requiresApproval {
             try service.unregister()
         }
+        try? fileManager.removeItem(at: buildStampURL)
         if fileManager.fileExists(atPath: degradedStateURL.path) {
             try fileManager.removeItem(at: degradedStateURL)
         }
