@@ -143,43 +143,31 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         statusItem?.button?.toolTip = state.accessibilityLabel
     }
 
+    private func addInfo(_ title: String, to menu: NSMenu) {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.isEnabled = false
+        menu.addItem(item)
+    }
+
     func menuWillOpen(_ menu: NSMenu) {
         menu.removeAllItems()
 
-        let title = NSMenuItem(title: "donts3p", action: nil, keyEquivalent: "")
-        title.isEnabled = false
-        menu.addItem(title)
-
+        menu.addItem(.sectionHeader(title: "donts3p"))
         let isProtected = model.isProtected
         let power = currentPowerDashboardSnapshot()
-        let dashboardLines = [
-            isProtected ? "● Sleep prevention active" : "● Sleep prevention inactive",
-            "  Active for: \(isProtected ? formattedDuration(since: protectedSince) : "—")",
-            "  Power: \(power.source)",
-            "  Battery: \(power.batteryPercentage.map { "\($0)%" } ?? "—")",
-            "  Assertion: \(isProtected ? "Healthy" : "Inactive")",
-            "  Login recovery: \(loginRecoveryLabel)",
-        ]
-        for line in dashboardLines {
-            let item = NSMenuItem(title: line, action: nil, keyEquivalent: "")
-            item.isEnabled = false
-            menu.addItem(item)
-        }
-
+        addInfo(isProtected ? "Sleep prevention active" : "Sleep prevention inactive", to: menu)
+        addInfo("Active for: \(isProtected ? formattedDuration(since: protectedSince) : "—")", to: menu)
+        addInfo("Power: \(power.source)", to: menu)
+        addInfo("Battery: \(power.batteryPercentage.map { "\($0)%" } ?? "—")", to: menu)
+        addInfo("Login recovery: \(loginRecoveryLabel)", to: menu)
         if model.desiredActive, model.loginRecoveryStatus == .requiresApproval {
-            let approve = NSMenuItem(title: "  Allow in Login Items…", action: #selector(openLoginItemsSettings), keyEquivalent: "")
+            let approve = NSMenuItem(title: "Allow in Login Items…", action: #selector(openLoginItemsSettings), keyEquivalent: "")
             approve.target = self
             menu.addItem(approve)
         }
-
-        let lid = NSMenuItem(title: "  Closed-lid prevention: Unavailable", action: nil, keyEquivalent: "")
-        lid.isEnabled = false
-        menu.addItem(lid)
-
+        addInfo("Closed-lid prevention: Unavailable", to: menu)
         if let diagnostic = model.terminalOffDiagnostic {
-            let diagnosticItem = NSMenuItem(title: diagnostic, action: nil, keyEquivalent: "")
-            diagnosticItem.isEnabled = false
-            menu.addItem(diagnosticItem)
+            addInfo(diagnostic, to: menu)
         }
 
         menu.addItem(.separator())
@@ -194,17 +182,10 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             case .unknown: labsStateLabel = "Unknown"
             }
         }
-        let labsStatus = NSMenuItem(
-            title: "Labs: System sleep override \(labsStateLabel)",
-            action: nil,
-            keyEquivalent: ""
-        )
-        labsStatus.isEnabled = false
-        menu.addItem(labsStatus)
+        menu.addItem(.sectionHeader(title: "Labs"))
+        addInfo("System sleep override: \(labsStateLabel)", to: menu)
         if let diagnostic = model.systemSleepOverrideDiagnostic {
-            let labsDiagnostic = NSMenuItem(title: "  \(diagnostic)", action: nil, keyEquivalent: "")
-            labsDiagnostic.isEnabled = false
-            menu.addItem(labsDiagnostic)
+            addInfo(diagnostic, to: menu)
         }
         let labsAction = NSMenuItem(
             title: model.hasPendingSystemSleepOverrideRestore ? "Restore system sleep setting" : "Enable system sleep override…",
@@ -214,7 +195,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         labsAction.target = self
         menu.addItem(labsAction)
 
-
+        menu.addItem(.separator())
         let toggle = NSMenuItem(
             title: model.desiredActive ? "Turn Off" : "Turn On",
             action: #selector(toggleProtection),
