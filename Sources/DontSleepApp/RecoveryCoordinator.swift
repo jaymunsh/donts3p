@@ -88,11 +88,11 @@ final class RecoveryManager: RecoveryManaging {
             guard service.status == .enabled else {
                 throw RecoveryManagerError.serviceNotEnabled(rollbackError: nil)
             }
-            if let currentBuild {
-                try? Data(currentBuild.utf8).write(to: buildStampURL, options: .atomic)
-            }
+            writeBuildStamp()
         } catch {
             if service.status == .requiresApproval {
+                // The registration exists for this build and starts once approved.
+                writeBuildStamp()
                 throw RecoveryManagerError.requiresApproval
             }
             let primary = error
@@ -113,6 +113,11 @@ final class RecoveryManager: RecoveryManaging {
         guard service.status == .enabled, !isRegisteredBuildCurrent,
               fileManager.fileExists(atPath: markerURL.path) else { return }
         try? enableRecovery()
+    }
+
+    private func writeBuildStamp() {
+        guard let currentBuild else { return }
+        try? Data(currentBuild.utf8).write(to: buildStampURL, options: .atomic)
     }
 
     private var isRegisteredBuildCurrent: Bool {
