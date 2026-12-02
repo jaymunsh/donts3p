@@ -131,6 +131,18 @@ Scripts/verify-release.sh release/donts3p-macos-arm64.zip
 
 The package script verifies the app bundle, embedded recovery agent, signatures, and extracted archive before reporting success.
 
+### Developer ID signing (optional)
+
+Releases are ad-hoc signed, so every build has a new code identity and users may need to approve Gatekeeper and the background item again after updating. With an Apple Developer Program membership the same scripts can produce a signed, notarized build:
+
+```sh
+DONTS3P_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" Scripts/package-adhoc.sh
+xcrun notarytool submit release/donts3p-macos-arm64.zip --keychain-profile <profile> --wait
+xcrun stapler staple build/donts3p.app   # then re-create the ZIP from the stapled app
+```
+
+This path signs with hardened runtime and a secure timestamp but has not been exercised yet (no Developer ID certificate was available); expect to verify Labs' `osascript` prompt and the recovery agent under hardened runtime before the first notarized release.
+
 ## License
 
 MIT © jaymunsh. See [LICENSE](LICENSE).

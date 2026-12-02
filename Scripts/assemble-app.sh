@@ -32,7 +32,14 @@ install -m 644 "$repo_root/Resources/App/SourceURL.txt" "$app_path/Contents/Reso
 
 plutil -lint "$app_path/Contents/Info.plist" >&2
 plutil -lint "$app_path/Contents/Library/LaunchAgents/org.donts3p.recovery.plist" >&2
-codesign --force --sign - "$app_path/Contents/MacOS/donts3p" >&2
-codesign --force --sign - "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor" >&2
-codesign --force --sign - "$app_path" >&2
+# Ad-hoc by default. Set DONTS3P_SIGN_IDENTITY="Developer ID Application: …" to sign
+# with hardened runtime and a secure timestamp, as notarization requires.
+sign_identity="${DONTS3P_SIGN_IDENTITY:--}"
+sign_options=()
+if [[ "$sign_identity" != "-" ]]; then
+    sign_options=(--options runtime --timestamp)
+fi
+for target in "$app_path/Contents/MacOS/donts3p" "$app_path/Contents/Library/Helpers/donts3pRecoverySupervisor" "$app_path"; do
+    codesign --force --sign "$sign_identity" ${sign_options[@]+"${sign_options[@]}"} "$target" >&2
+done
 printf '%s\n' "$app_path"
