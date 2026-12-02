@@ -19,7 +19,8 @@ enum RecoveryManagerError: Error {
     case serviceNotEnabled(rollbackError: Error?)
     /// The marker is kept so recovery starts as soon as the user approves the item.
     case requiresApproval
-    case markerWrite(primary: Error, rollbackError: Error?)
+    /// Service registration failed; the marker was rolled back (rollbackError if that failed too).
+    case registrationFailed(primary: Error, rollbackError: Error?)
 }
 
 /// Owns the unprivileged launch-agent and marker transaction. The marker is
@@ -83,11 +84,11 @@ final class RecoveryManager: RecoveryManaging {
             let primary = error
             do {
                 try fileManager.removeItem(at: markerURL)
-                throw RecoveryManagerError.markerWrite(primary: primary, rollbackError: nil)
+                throw RecoveryManagerError.registrationFailed(primary: primary, rollbackError: nil)
             } catch let error as RecoveryManagerError {
                 throw error
             } catch {
-                throw RecoveryManagerError.markerWrite(primary: primary, rollbackError: error)
+                throw RecoveryManagerError.registrationFailed(primary: primary, rollbackError: error)
             }
         }
     }
