@@ -2,6 +2,19 @@
 
 All notable changes to donts3p are documented here.
 
+## [1.1.1] - 2026-12-02
+
+### Fixed
+
+- Login recovery re-registers itself after the app is updated in place, so the supervisor no longer fails with `EX_CONFIG` against the previous build's code identity.
+- Sleep prevention turns on even when the background item is not approved; the menu shows the approval state.
+- Supervisor memory growth, startup crash paths, stale degraded records, and power-source detection.
+
+### Changed
+
+- Swift 6 language mode, Swift Testing, and CI.
+- Menu dashboard layout, reopen notice, and a human-readable assertion reason.
+
 ## [1.1.0] - 2026-07-17
 
 ### Added
@@ -31,5 +44,6 @@ All notable changes to donts3p are documented here.
 - IOKit-based user-idle system sleep prevention with display sleep still allowed.
 - Login recovery, status indication, ad-hoc packaging, and safe uninstall support.
 
+[1.1.1]: https://github.com/jaymunsh/donts3p/releases/tag/v1.1.1
 [1.1.0]: https://github.com/jaymunsh/donts3p/releases/tag/v1.1.0
 [1.0.0]: https://github.com/jaymunsh/donts3p/releases/tag/v1.0.0
