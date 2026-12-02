@@ -129,6 +129,29 @@ struct SystemSleepOverrideTests {
         #expect(throws: SystemSleepOverrideError.commandFailed("verification failed")) { try controller.restore() }
     }
 
+    @Test func testParsesGlobalSleepDisabledOnlyWhenUnambiguous() {
+        #expect(SystemSleepOverrideController.globalSleepDisabled(in: " sleep 0\n SleepDisabled\t\t1\n") == 1)
+        #expect(SystemSleepOverrideController.globalSleepDisabled(in: " sleep 0\n") == nil)
+        #expect(SystemSleepOverrideController.globalSleepDisabled(in: " SleepDisabled 0\n SleepDisabled 1\n") == nil)
+        #expect(SystemSleepOverrideController.globalSleepDisabled(in: " SleepDisabled 2\n") == nil)
+    }
+
+    @Test func testRestoreVerificationRejectsContradictingGlobalSleepDisabled() throws {
+        let prior = try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 0, upsPower: 0)
+        let store = Store(snapshot: prior)
+        // Profiles no longer list disablesleep (parsed as 0) but the global line still says 1.
+        let runner = Runner(outputs: [pmsetOutput(battery: 1, ac: 1, ups: 1), "Battery Power:\n sleep 1\nAC Power:\n sleep 0\nUPS Power:\n sleep 0\n"], globalOutput: " SleepDisabled 1\n")
+        let controller = SystemSleepOverrideController(runner: runner, store: store, powerSourceProvider: Source(.AC))
+
+        #expect(throws: (any Error).self) { try controller.restore() }
+        #expect(store.snapshot == prior)
+    }
+
+    @Test func testGlobalSleepDisabledWithoutProfileValuesIsReported() {
+        let controller = SystemSleepOverrideController(runner: Runner(outputs: ["AC Power:\n sleep 0\n"], globalOutput: " SleepDisabled 1\n"), store: Store(), powerSourceProvider: Source(.AC))
+        #expect(controller.diagnostic?.contains("SleepDisabled 1") == true)
+    }
+
     @Test func testDefaultStateIsOff() {
         let controller = SystemSleepOverrideController(runner: Runner(outputs: [pmsetOutput(battery: 0, ac: 0, ups: 0)]), store: Store(), powerSourceProvider: Source(.AC))
         #expect(!controller.isEnabled)
@@ -151,13 +174,19 @@ private final class Runner: SystemCommandRunning {
     var statuses: [Int32]
     var calls: [(String, [String])] = []
 
-    init(outputs: [String], statuses: [Int32] = []) {
+    var globalOutput: String
+
+    init(outputs: [String], statuses: [Int32] = [], globalOutput: String = "") {
         self.outputs = outputs
         self.statuses = statuses
+        self.globalOutput = globalOutput
     }
 
     func run(executable: String, arguments: [String]) -> SystemCommandResult {
         calls.append((executable, arguments))
+        if executable == "/usr/bin/pmset", arguments == ["-g"] {
+            return SystemCommandResult(status: 0, output: globalOutput)
+        }
         if executable == "/usr/bin/pmset" {
             let status = statuses.isEmpty ? 0 : statuses.removeFirst()
             return SystemCommandResult(status: status, output: outputs.isEmpty ? "" : outputs.removeFirst())

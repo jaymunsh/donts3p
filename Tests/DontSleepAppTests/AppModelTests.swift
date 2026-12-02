@@ -32,6 +32,7 @@ struct AppModelTests {
             intentStore: Intent(stored: nil),
             recoveryManager: Recovery(),
             powerSourceMonitor: PowerSourceMonitor(provider: Battery(), store: warningStore, bootID: "boot"),
+            systemSleepOverrideController: NoOverride(),
             terminator: Terminator()
         )
 
@@ -47,6 +48,7 @@ struct AppModelTests {
             intentStore: Intent(stored: nil),
             recoveryManager: Recovery(),
             powerSourceMonitor: PowerSourceMonitor(provider: Battery(), store: Warnings(), bootSessionIdentifier: MissingBootID()),
+            systemSleepOverrideController: NoOverride(),
             terminator: Terminator()
         )
 
@@ -127,6 +129,7 @@ struct AppModelTests {
             intentStore: Intent(stored: true, events: events),
             recoveryManager: Recovery(events: events),
             powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"),
+            systemSleepOverrideController: NoOverride(),
             terminator: Terminator(events: events)
         )
         model.launch(recovery: true)
@@ -161,6 +164,7 @@ struct AppModelTests {
             intentStore: Intent(stored: true, events: events),
             recoveryManager: Recovery(events: events),
             powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"),
+            systemSleepOverrideController: NoOverride(),
             terminator: Terminator(events: events)
         )
         model.launch(recovery: true)
@@ -172,7 +176,7 @@ struct AppModelTests {
     }
 
     private func makeModel(intent: Intent, recovery: Recovery, terminator: Terminator = Terminator(), events: EventLog = EventLog()) -> AppModel {
-        AppModel(controller: SleepAssertionController(provider: AssertionProvider(events: events)), intentStore: intent, recoveryManager: recovery, powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"), terminator: terminator)
+        AppModel(controller: SleepAssertionController(provider: AssertionProvider(events: events)), intentStore: intent, recoveryManager: recovery, powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"), systemSleepOverrideController: NoOverride(), terminator: terminator)
     }
 }
 
@@ -198,6 +202,16 @@ private final class Recovery: RecoveryManaging {
     func enableRecovery() throws { events.events.append("recovery:enable"); if let enableError { throw enableError } }
     func disableRecovery() throws { events.events.append("recovery:disable"); if let disableError { throw disableError } }
     var status: LoginRecoveryStatus { .enabled }
+}
+/// Keeps AppModel tests from running the real pmset on the main thread.
+private final class NoOverride: SystemSleepOverrideControlling {
+    let isEnabled = false
+    let observedState = SystemSleepOverrideObservedState.off
+    let hasPendingRestore = false
+    let diagnostic: String? = nil
+    func refresh() {}
+    func enable() throws {}
+    func restore() throws {}
 }
 private final class AC: PowerSourceProviding { func powerSourceState() -> PowerSourceState { .AC } }
 private final class Warnings: BatteryWarningStoring {

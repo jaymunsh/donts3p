@@ -9,7 +9,7 @@ The supported default remains the unprivileged IOKit assertion. Labs is independ
 
 Only fixed Apple tools and fixed values are allowed:
 
-- Read: `/usr/bin/pmset -g custom`
+- Read: `/usr/bin/pmset -g custom` (per profile), plus `/usr/bin/pmset -g` (global `SleepDisabled` line, cross-check only)
 - Enable: `/usr/bin/pmset -a disablesleep 1`
 - Restore: `/usr/bin/pmset -b`, `-c`, and optional `-u` with validated values `0` or `1`
 - Authorization UI: `/usr/bin/osascript` with `administrator privileges`
@@ -25,6 +25,18 @@ No user-controlled path, executable, key, value, or shell fragment may enter the
 5. Failed mutation or verification retains the snapshot and displays an actionable diagnostic.
 6. Uninstall refuses to continue while a snapshot exists.
 7. `Scripts/restore-system-sleep.sh` is an emergency fallback that sets every profile to `0`; it is not an exact restoration of custom values.
+
+## Open verification (macOS 27)
+
+On macOS 27.2.1 with the override off, `pmset -g custom` prints no `disablesleep` line in any profile and `pmset -g` prints no `SleepDisabled` line. The parser treats a missing per-profile line as `0`. Whether either line appears after `pmset -a disablesleep 1` has **not** been verified on hardware, because doing so changes a persistent system-wide setting.
+
+Until it is verified, the code stays on the safe side:
+
+- Enable and restore still require the per-profile values to match; if the profiles never list `disablesleep`, enable verification fails, the snapshot is kept, and the menu offers **Restore system sleep setting**.
+- A global `SleepDisabled` value, when present, can only make verification fail (for example a restore whose profiles read `0` while the global line still says `1`). It never turns a failed check into a success.
+- If the profiles read off but the global line says `1`, the menu shows a diagnostic with the manual restore command.
+
+To verify on a test Mac with administrator access, record the output of both commands before, after `sudo pmset -a disablesleep 1`, and after `sudo pmset -a disablesleep 0`; then update `disablesleepSnapshot(in:)`, `globalSleepDisabled(in:)`, and the test fixtures to the observed format.
 
 ## User warning
 

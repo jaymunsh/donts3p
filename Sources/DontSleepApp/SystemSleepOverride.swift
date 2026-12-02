@@ -190,6 +190,17 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
         return try? SystemSleepOverrideSnapshot(batteryPower: batteryPower, acPower: acPower, upsPower: upsPower)
     }
 
+    /// Parses the global `SleepDisabled` line of `pmset -g` (ADR 0001). It has not
+    /// been observed on macOS 27 with the override off, so absence means "unknown".
+    static func globalSleepDisabled(in output: String) -> Int? {
+        let values = output.split(whereSeparator: \.isNewline).compactMap { line -> Int? in
+            let fields = line.split(whereSeparator: \.isWhitespace)
+            guard fields.count == 2, fields[0] == "SleepDisabled", let value = Int(fields[1]), value == 0 || value == 1 else { return nil }
+            return value
+        }
+        return values.count == 1 ? values[0] : nil
+    }
+
     func refresh() {
         do {
             hasPendingRestore = try store.savedSnapshot() != nil
@@ -219,6 +230,10 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
             observedState = .unknown
             isEnabled = false
             diagnostic = SystemSleepOverrideError.priorValueUnavailable.localizedDescription
+        }
+
+        if observedState == .off, readGlobalSleepDisabled() == 1 {
+            diagnostic = "pmset -g reports SleepDisabled 1 although no profile lists disablesleep; restore manually with: sudo /usr/bin/pmset -a disablesleep 0."
         }
 
         if let snapshotReadError {
@@ -282,8 +297,20 @@ final class SystemSleepOverrideController: SystemSleepOverrideControlling {
         guard result.status == 0 else { throw SystemSleepOverrideError.commandFailed(result.output) }
     }
 
+    private func readGlobalSleepDisabled() -> Int? {
+        let result = runner.run(executable: "/usr/bin/pmset", arguments: ["-g"])
+        return result.status == 0 ? Self.globalSleepDisabled(in: result.output) : nil
+    }
+
+    /// Per-profile values must match. When `pmset -g` also reports a global
+    /// SleepDisabled value it must agree too; this can only reject, never accept,
+    /// so an unverified pmset output format cannot report a false success.
     private func verify(_ expected: SystemSleepOverrideSnapshot) throws {
         let actual = try readSnapshot()
         guard actual == expected else { throw SystemSleepOverrideError.verificationFailed(expected: expected, actual: actual) }
+        let values = Set([expected.batteryPower, expected.acPower, expected.upsPower].compactMap { $0 })
+        if values.count == 1, let global = readGlobalSleepDisabled(), !values.contains(global) {
+            throw SystemSleepOverrideError.verificationFailed(expected: expected, actual: actual)
+        }
     }
 }
