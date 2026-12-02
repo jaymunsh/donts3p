@@ -49,7 +49,13 @@ final class SleepAssertionController {
     }
 
     func enable() {
-        guard assertionID == nil else { sample() ; return }
+        if let assertionID {
+            sample()
+            guard observation.state != .active else { return }
+            // The held ID no longer backs an active assertion; replace it.
+            try? provider.release(assertionID)
+            self.assertionID = nil
+        }
         do {
             assertionID = try provider.create()
             sample()

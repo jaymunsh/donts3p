@@ -47,6 +47,20 @@ struct SleepAssertionControllerTests {
         #expect(!controller.release())
         #expect(controller.observation.state == .failed("off-release-pending"))
     }
+    @Test func testEnableRecreatesAnAssertionThatIsNoLongerObserved() {
+        let provider = VanishingAssertionProvider()
+        let controller = SleepAssertionController(provider: provider)
+        controller.enable()
+        #expect(controller.assertionID == 1)
+        provider.active.remove(1)
+
+        controller.enable()
+
+        #expect(provider.released == [1])
+        #expect(controller.assertionID == 2)
+        #expect(controller.observation.state == .active)
+    }
+
     @Test func testStatusIconMapsFreshActiveObservationToCheckmark() {
         let now = Date()
         let state = Donts3pStatusIconState(observation: AssertionObservation(state: .active, sampledAt: now), now: now)
@@ -81,4 +95,13 @@ private final class AssertionProvider: SleepAssertionProviding {
     func release(_ id: IOPMAssertionID) throws { if releaseFails { throw TestError.failed } }
     func isOwnedAssertionActive(_ id: IOPMAssertionID) throws -> Bool { active }
     enum TestError: Error { case failed }
+}
+
+private final class VanishingAssertionProvider: SleepAssertionProviding {
+    var next: IOPMAssertionID = 1
+    var active: Set<IOPMAssertionID> = []
+    var released: [IOPMAssertionID] = []
+    func create() throws -> IOPMAssertionID { defer { next += 1 }; active.insert(next); return next }
+    func release(_ id: IOPMAssertionID) throws { released.append(id); active.remove(id) }
+    func isOwnedAssertionActive(_ id: IOPMAssertionID) throws -> Bool { active.contains(id) }
 }
