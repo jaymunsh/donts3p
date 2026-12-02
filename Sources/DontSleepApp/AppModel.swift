@@ -41,6 +41,7 @@ final class AppModel: ObservableObject {
     private var notificationObservers: [NSObjectProtocol] = []
     private var pendingTermination = false
     private var hasTerminated = false
+    private var isSystemSleepOverrideBusy = false
 
     init(controller: SleepAssertionController = SleepAssertionController(), intentStore: IntentStoring = IntentStore(), recoveryManager: RecoveryManaging = RecoveryManager(), powerSourceMonitor: PowerSourceMonitor = PowerSourceMonitor(), systemSleepOverrideController: SystemSleepOverrideControlling = SystemSleepOverrideController(), terminator: ProcessTerminating = ApplicationTerminator()) {
         self.controller = controller
@@ -155,23 +156,32 @@ final class AppModel: ObservableObject {
 
     func confirmSystemSleepOverrideEnable() {
         isSystemSleepOverrideWarningVisible = false
-        do {
-            try systemSleepOverrideController.enable()
-            refreshSystemSleepOverride()
-        } catch {
-            refreshSystemSleepOverride()
-            systemSleepOverrideDiagnostic = error.localizedDescription
-        }
+        runSystemSleepOverrideAction { try $0.enable() }
     }
 
     func restoreSystemSleepOverride() {
-        do {
-            try systemSleepOverrideController.restore()
-            refreshSystemSleepOverride()
-        } catch {
-            refreshSystemSleepOverride()
-            systemSleepOverrideDiagnostic = error.localizedDescription
+        runSystemSleepOverrideAction { try $0.restore() }
+    }
+
+    /// Labs actions run off the main thread: the administrator prompt can stay open
+    /// indefinitely and must not freeze the menu, timers, or the activation socket.
+    private func runSystemSleepOverrideAction(_ action: @escaping @Sendable (SystemSleepOverrideControlling) throws -> Void) {
+        guard !isSystemSleepOverrideBusy else { return }
+        isSystemSleepOverrideBusy = true
+        // Only one action runs at a time and the main actor does not touch the
+        // controller until finishSystemSleepOverrideAction.
+        nonisolated(unsafe) let controller = systemSleepOverrideController
+        Task.detached {
+            var message: String?
+            do { try action(controller) } catch { message = error.localizedDescription }
+            await self.finishSystemSleepOverrideAction(message)
         }
+    }
+
+    private func finishSystemSleepOverrideAction(_ message: String?) {
+        isSystemSleepOverrideBusy = false
+        refreshSystemSleepOverride()
+        if let message { systemSleepOverrideDiagnostic = message }
     }
 
     private func refreshSystemSleepOverride() {

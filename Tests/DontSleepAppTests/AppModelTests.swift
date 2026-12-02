@@ -175,6 +175,26 @@ struct AppModelTests {
         #expect(events.events == ["intent:false", "recovery:disable", "release", "release", "terminate"])
     }
 
+    @Test func testLabsActionRunsOffMainThreadAndReportsFailure() async throws {
+        let override = FailingOverride()
+        let model = AppModel(
+            controller: SleepAssertionController(provider: AssertionProvider(events: EventLog())),
+            intentStore: Intent(stored: true),
+            recoveryManager: Recovery(),
+            powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"),
+            systemSleepOverrideController: override,
+            terminator: Terminator()
+        )
+
+        model.confirmSystemSleepOverrideEnable()
+        for _ in 0..<200 where model.systemSleepOverrideDiagnostic == nil {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+
+        #expect(model.systemSleepOverrideDiagnostic == "denied")
+        #expect(override.ranOnMainThread == false)
+    }
+
     private func makeModel(intent: Intent, recovery: Recovery, terminator: Terminator = Terminator(), events: EventLog = EventLog()) -> AppModel {
         AppModel(controller: SleepAssertionController(provider: AssertionProvider(events: events)), intentStore: intent, recoveryManager: recovery, powerSourceMonitor: PowerSourceMonitor(provider: AC(), store: Warnings(), bootID: "boot"), systemSleepOverrideController: NoOverride(), terminator: terminator)
     }
@@ -211,6 +231,19 @@ private final class NoOverride: SystemSleepOverrideControlling {
     let diagnostic: String? = nil
     func refresh() {}
     func enable() throws {}
+    func restore() throws {}
+}
+private final class FailingOverride: SystemSleepOverrideControlling, @unchecked Sendable {
+    let isEnabled = false
+    let observedState = SystemSleepOverrideObservedState.off
+    let hasPendingRestore = false
+    let diagnostic: String? = nil
+    var ranOnMainThread: Bool?
+    func refresh() {}
+    func enable() throws {
+        ranOnMainThread = Thread.isMainThread
+        throw NSError(domain: "test", code: 1, userInfo: [NSLocalizedDescriptionKey: "denied"])
+    }
     func restore() throws {}
 }
 private final class AC: PowerSourceProviding { func powerSourceState() -> PowerSourceState { .AC } }

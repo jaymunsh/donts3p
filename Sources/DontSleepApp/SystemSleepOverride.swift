@@ -81,8 +81,10 @@ struct ProcessSystemCommandRunner: SystemCommandRunning {
         process.standardError = output
         do {
             try process.run()
+            // Drain the pipe before waiting, or output larger than the pipe buffer deadlocks.
+            let data = output.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
-            return SystemCommandResult(status: process.terminationStatus, output: String(data: output.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "")
+            return SystemCommandResult(status: process.terminationStatus, output: String(data: data, encoding: .utf8) ?? "")
         } catch {
             return SystemCommandResult(status: -1, output: error.localizedDescription)
         }
