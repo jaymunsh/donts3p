@@ -33,9 +33,12 @@ donts3p prevents **user-idle system sleep** so terminals, local servers, downloa
 1. Download `donts3p-macos-arm64.zip` from [Releases](https://github.com/jaymunsh/donts3p/releases/latest).
 2. Extract the archive.
 3. Move `donts3p.app` into `/Applications`.
-4. In Finder, Control-click `donts3p.app` and select **Open**.
+4. Allow the first launch. The release is ad-hoc signed (not notarized), so macOS blocks it the first time:
+   - **macOS 15 Sequoia or later:** double-click `donts3p.app` and dismiss the warning. Open **System Settings → Privacy & Security**, scroll to **Security**, click **Open Anyway** next to the donts3p message, then confirm with your password. Control-click → Open no longer bypasses this prompt.
+   - **macOS 14 Sonoma:** in Finder, Control-click `donts3p.app` and select **Open**, then confirm.
+5. On first Turn On, macOS may notify you that donts3p added a background item. Keep it allowed in **System Settings → General → Login Items & Extensions** so login recovery works; sleep prevention itself works either way.
 
-The release is ad-hoc signed, so macOS may initially identify it as being from an unidentified developer. Approve only this app through **System Settings → Privacy & Security** if prompted. Never disable Gatekeeper globally.
+Approve only this app. Never disable Gatekeeper globally.
 
 ### Build from source
 
