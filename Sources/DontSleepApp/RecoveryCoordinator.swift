@@ -7,6 +7,7 @@ import DontSleepShared
 protocol RecoveryManaging {
     func enableRecovery() throws
     func disableRecovery() throws
+    func reregisterIfBuildChanged()
     var status: LoginRecoveryStatus { get }
 }
 
@@ -104,6 +105,14 @@ final class RecoveryManager: RecoveryManaging {
                 throw RecoveryManagerError.registrationFailed(primary: primary, rollbackError: error)
             }
         }
+    }
+
+    /// A recovery launch may come from a supervisor whose binary was replaced on disk;
+    /// its next spawn would fail with EX_CONFIG, so move the registration to this build.
+    func reregisterIfBuildChanged() {
+        guard service.status == .enabled, !isRegisteredBuildCurrent,
+              fileManager.fileExists(atPath: markerURL.path) else { return }
+        try? enableRecovery()
     }
 
     private var isRegisteredBuildCurrent: Bool {

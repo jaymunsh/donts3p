@@ -13,7 +13,7 @@ struct AppModelTests {
         model.launch(recovery: true)
         #expect(model.desiredActive)
         #expect(model.isProtected)
-        #expect(recovery.events.events.isEmpty)
+        #expect(recovery.events.events == ["recovery:refresh"])
     }
 
     @Test func testFirstNormalLaunchEnablesIntentAndRecoveryBeforeAssertion() {
@@ -184,6 +184,7 @@ private final class Recovery: RecoveryManaging {
     }
     func enableRecovery() throws { events.events.append("recovery:enable"); if let enableError { throw enableError } }
     func disableRecovery() throws { events.events.append("recovery:disable"); if let disableError { throw disableError } }
+    func reregisterIfBuildChanged() { events.events.append("recovery:refresh") }
     var status: LoginRecoveryStatus { .enabled }
 }
 /// Keeps AppModel tests from running the real pmset on the main thread.

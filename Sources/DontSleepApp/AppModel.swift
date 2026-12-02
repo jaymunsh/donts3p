@@ -66,6 +66,7 @@ final class AppModel: ObservableObject {
                     return
                 }
                 desiredActive = true
+                recoveryManager.reregisterIfBuildChanged()
                 controller.enable()
                 refreshObservation()
             } else {
