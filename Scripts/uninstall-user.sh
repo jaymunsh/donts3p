@@ -13,30 +13,22 @@ legacy_activation_socket="$legacy_state_dir/activate.sock"
 
 system_sleep_override_snapshot="$state_dir/system-sleep-override.json"
 hold_run_locks() {
-    /usr/bin/python3 - "$run_lock" "$legacy_run_lock" "$0" "$@" <<'PY'
-import fcntl
-import os
-import subprocess
-import sys
-
-current_lock_path, legacy_lock_path, script, *arguments = sys.argv[1:]
-try:
-    descriptors = []
-    # Always acquire current before legacy so concurrent uninstalls cannot deadlock.
-    for lock_path in (current_lock_path, legacy_lock_path):
-        os.makedirs(os.path.dirname(lock_path), mode=0o700, exist_ok=True)
-        descriptor = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
-        fcntl.lockf(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        descriptors.append(descriptor)
-except OSError:
-    sys.exit(75)
-
-try:
-    result = subprocess.run([script, "--lock-held", *arguments])
-except OSError:
-    sys.exit(76)
-sys.exit(result.returncode)
-PY
+    # perl ships with macOS; /usr/bin/python3 is only a Command Line Tools shim.
+    # F_SETLK takes the same POSIX record lock the app holds on run.lock.
+    /usr/bin/perl -MFcntl -MFile::Path=make_path -MFile::Basename=dirname -e '
+        my ($current_lock_path, $legacy_lock_path, $script, @arguments) = @ARGV;
+        my @handles;
+        # Always acquire current before legacy so concurrent uninstalls cannot deadlock.
+        for my $lock_path ($current_lock_path, $legacy_lock_path) {
+            make_path(dirname($lock_path), { mode => 0700 });
+            sysopen(my $handle, $lock_path, O_RDWR | O_CREAT, 0600) or exit 75;
+            fcntl($handle, F_SETLK, pack("q q l s s", 0, 0, 0, F_WRLCK, SEEK_SET)) or exit 75;
+            push @handles, $handle;
+        }
+        system($script, "--lock-held", @arguments);
+        exit 76 if $? == -1;
+        exit(($? & 127) ? 128 + ($? & 127) : $? >> 8);
+    ' "$run_lock" "$legacy_run_lock" "$0" "$@"
 }
 
 if [[ "${1:-}" != "--lock-held" ]]; then
