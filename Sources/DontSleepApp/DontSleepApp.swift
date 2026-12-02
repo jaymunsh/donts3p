@@ -22,15 +22,13 @@ struct Donts3pApp: App {
             NSApp.activate(ignoringOtherApps: true)
             return model.desiredActive ? .enabled : .failed(1)
         }
+        // NSApp does not exist yet inside App.init, so early exits must use exit().
         switch instance.acquire(recovery: recovery) {
         case .owner:
-            guard activationListener.start() else {
-                NSApp.terminate(nil)
-                return
-            }
+            guard activationListener.start() else { exit(EXIT_FAILURE) }
             model.launch(recovery: recovery)
         case .forwarded, .recoveryLoser:
-            NSApp.terminate(nil)
+            exit(EXIT_SUCCESS)
         }
     }
 

@@ -8,7 +8,10 @@ protocol ProcessTerminating {
 }
 
 struct ApplicationTerminator: ProcessTerminating {
-    func terminate() { NSApp.terminate(nil) }
+    // A recovery launch can terminate from App.init, before NSApp exists.
+    func terminate() {
+        if let app = NSApp { app.terminate(nil) } else { exit(EXIT_SUCCESS) }
+    }
 }
 
 @MainActor
