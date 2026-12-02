@@ -1,8 +1,9 @@
-import XCTest
+import Foundation
+import Testing
 @testable import donts3p
 
-final class SystemSleepOverrideTests: XCTestCase {
-    func testParsesDistinctValuesForEachPowerProfile() throws {
+struct SystemSleepOverrideTests {
+    @Test func testParsesDistinctValuesForEachPowerProfile() throws {
         let snapshot = SystemSleepOverrideController.disablesleepSnapshot(in: """
         Battery Power:
          disablesleep 0
@@ -11,20 +12,17 @@ final class SystemSleepOverrideTests: XCTestCase {
         UPS Power:
          disablesleep 0
         """)
-        XCTAssertEqual(snapshot, try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 1, upsPower: 0))
+        #expect(try snapshot == SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 1, upsPower: 0))
     }
 
-    func testRejectsInvalidProfileValuesAndTreatsMissingKeyAsDefaultOff() throws {
-        XCTAssertNil(SystemSleepOverrideController.disablesleepSnapshot(in: "AC Power:\n disablesleep 2\n"))
-        XCTAssertNil(SystemSleepOverrideController.disablesleepSnapshot(in: "AC Power:\n disablesleep 1 extra\n"))
-        XCTAssertNil(SystemSleepOverrideController.disablesleepSnapshot(in: "sleep 0\n"))
-        XCTAssertEqual(
-            SystemSleepOverrideController.disablesleepSnapshot(in: "Battery Power:\n sleep 1\nAC Power:\n sleep 0\n"),
-            try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 0)
-        )
+    @Test func testRejectsInvalidProfileValuesAndTreatsMissingKeyAsDefaultOff() throws {
+        #expect(SystemSleepOverrideController.disablesleepSnapshot(in: "AC Power:\n disablesleep 2\n") == nil)
+        #expect(SystemSleepOverrideController.disablesleepSnapshot(in: "AC Power:\n disablesleep 1 extra\n") == nil)
+        #expect(SystemSleepOverrideController.disablesleepSnapshot(in: "sleep 0\n") == nil)
+        #expect(try SystemSleepOverrideController.disablesleepSnapshot(in: "Battery Power:\n sleep 1\nAC Power:\n sleep 0\n") == SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 0))
     }
 
-    func testEnableUsesFixedAllProfilesCommandAndPersistsSnapshot() throws {
+    @Test func testEnableUsesFixedAllProfilesCommandAndPersistsSnapshot() throws {
         let prior = pmsetOutput(battery: 0, ac: 1, ups: 0)
         let enabled = pmsetOutput(battery: 1, ac: 1, ups: 1)
         let runner = Runner(outputs: [prior, prior, enabled])
@@ -33,12 +31,12 @@ final class SystemSleepOverrideTests: XCTestCase {
 
         try controller.enable()
 
-        XCTAssertEqual(store.snapshot, try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 1, upsPower: 0))
-        XCTAssertTrue(controller.isEnabled)
-        XCTAssertTrue(runner.calls.contains { $0.0 == "/usr/bin/osascript" && $0.1 == ["-e", "do shell script \"if /usr/bin/pmset -g batt | /usr/bin/grep -q 'AC Power'; then /usr/bin/pmset -a disablesleep 1; else exit 1; fi\" with administrator privileges"] })
+        #expect(try store.snapshot == SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 1, upsPower: 0))
+        #expect(controller.isEnabled)
+        #expect(runner.calls.contains { $0.0 == "/usr/bin/osascript" && $0.1 == ["-e", "do shell script \"if /usr/bin/pmset -g batt | /usr/bin/grep -q 'AC Power'; then /usr/bin/pmset -a disablesleep 1; else exit 1; fi\" with administrator privileges"] })
     }
 
-    func testRestoreUsesExactPerProfileCommandAndRemovesSnapshotAfterVerification() throws {
+    @Test func testRestoreUsesExactPerProfileCommandAndRemovesSnapshotAfterVerification() throws {
         let prior = try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 1, upsPower: 0)
         let runner = Runner(outputs: [pmsetOutput(battery: 1, ac: 1, ups: 1), pmsetOutput(battery: 0, ac: 1, ups: 0)])
         let store = Store(snapshot: prior)
@@ -46,101 +44,94 @@ final class SystemSleepOverrideTests: XCTestCase {
 
         try controller.restore()
 
-        XCTAssertNil(store.snapshot)
-        XCTAssertTrue(runner.calls.contains { $0.0 == "/usr/bin/osascript" && $0.1 == ["-e", "do shell script \"/usr/bin/pmset -b disablesleep 0; /usr/bin/pmset -c disablesleep 1; /usr/bin/pmset -u disablesleep 0\" with administrator privileges"] })
-        XCTAssertFalse(controller.hasPendingRestore)
-        XCTAssertEqual(controller.observedState, .mixed)
+        #expect(store.snapshot == nil)
+        #expect(runner.calls.contains { $0.0 == "/usr/bin/osascript" && $0.1 == ["-e", "do shell script \"/usr/bin/pmset -b disablesleep 0; /usr/bin/pmset -c disablesleep 1; /usr/bin/pmset -u disablesleep 0\" with administrator privileges"] })
+        #expect(!controller.hasPendingRestore)
+        #expect(controller.observedState == .mixed)
     }
 
-    func testBatteryPowerDoesNotEnableOverride() {
+    @Test func testBatteryPowerDoesNotEnableOverride() {
         let runner = Runner(outputs: [pmsetOutput(battery: 0, ac: 0, ups: 0)])
         let controller = SystemSleepOverrideController(runner: runner, store: Store(), powerSourceProvider: Source(.battery))
 
-        XCTAssertThrowsError(try controller.enable()) { error in
-            XCTAssertEqual(error as? SystemSleepOverrideError, .notOnACPower)
-        }
-        XCTAssertFalse(runner.calls.contains { $0.0 == "/usr/bin/osascript" })
+        #expect(throws: SystemSleepOverrideError.notOnACPower) { try controller.enable() }
+        #expect(!(runner.calls.contains { $0.0 == "/usr/bin/osascript" }))
     }
 
-    func testFailedRestoreVerificationKeepsSavedSnapshotForRecovery() throws {
+    @Test func testFailedRestoreVerificationKeepsSavedSnapshotForRecovery() throws {
         let prior = try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 1, upsPower: 0)
         let runner = Runner(outputs: [pmsetOutput(battery: 1, ac: 1, ups: 1), pmsetOutput(battery: 0, ac: 0, ups: 0)])
         let store = Store(snapshot: prior)
         let controller = SystemSleepOverrideController(runner: runner, store: store, powerSourceProvider: Source(.AC))
 
-        XCTAssertThrowsError(try controller.restore())
-        XCTAssertEqual(store.snapshot, prior)
+        #expect(throws: (any Error).self) { try controller.restore() }
+        #expect(store.snapshot == prior)
     }
 
-    func testControllerRecreationRetainsRestoreOwnership() throws {
+    @Test func testControllerRecreationRetainsRestoreOwnership() throws {
         let prior = try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 0, upsPower: 0)
         let store = Store(snapshot: prior)
 
         let controller = SystemSleepOverrideController(runner: Runner(outputs: [pmsetOutput(battery: 1, ac: 1, ups: 1)]), store: store, powerSourceProvider: Source(.AC))
 
-        XCTAssertTrue(controller.hasPendingRestore)
-        XCTAssertEqual(controller.observedState, .enabled)
+        #expect(controller.hasPendingRestore)
+        #expect(controller.observedState == .enabled)
     }
 
-    func testMixedStateIsObservedWithoutClaimingEnabled() {
+    @Test func testMixedStateIsObservedWithoutClaimingEnabled() {
         let controller = SystemSleepOverrideController(runner: Runner(outputs: [pmsetOutput(battery: 1, ac: 0, ups: 1)]), store: Store(), powerSourceProvider: Source(.AC))
 
-        XCTAssertEqual(controller.observedState, .mixed)
-        XCTAssertFalse(controller.isEnabled)
-        XCTAssertFalse(controller.hasPendingRestore)
+        #expect(controller.observedState == .mixed)
+        #expect(!controller.isEnabled)
+        #expect(!controller.hasPendingRestore)
     }
 
-    func testQueryFailureIsReportedAsUnknown() {
+    @Test func testQueryFailureIsReportedAsUnknown() {
         let runner = Runner(outputs: [], statuses: [1])
         let controller = SystemSleepOverrideController(runner: runner, store: Store(), powerSourceProvider: Source(.AC))
 
-        XCTAssertEqual(controller.observedState, .unknown)
-        XCTAssertEqual(controller.diagnostic, SystemSleepOverrideError.commandFailed("").localizedDescription)
+        #expect(controller.observedState == .unknown)
+        #expect(controller.diagnostic == SystemSleepOverrideError.commandFailed("").localizedDescription)
     }
 
-    func testExternalEnabledStateDoesNotCreateRestoreOwnership() {
+    @Test func testExternalEnabledStateDoesNotCreateRestoreOwnership() {
         let controller = SystemSleepOverrideController(runner: Runner(outputs: [pmsetOutput(battery: 1, ac: 1, ups: 1)]), store: Store(), powerSourceProvider: Source(.AC))
 
-        XCTAssertTrue(controller.isEnabled)
-        XCTAssertFalse(controller.hasPendingRestore)
+        #expect(controller.isEnabled)
+        #expect(!controller.hasPendingRestore)
     }
 
-    func testACChangingBeforeMutationPreventsPrivilegedCommandAndKeepsSnapshot() {
+    @Test func testACChangingBeforeMutationPreventsPrivilegedCommandAndKeepsSnapshot() {
         let store = Store()
         let runner = Runner(outputs: [pmsetOutput(battery: 0, ac: 0, ups: 0), pmsetOutput(battery: 0, ac: 0, ups: 0)])
         let source = Source([.AC, .battery])
         let controller = SystemSleepOverrideController(runner: runner, store: store, powerSourceProvider: source)
 
-        XCTAssertThrowsError(try controller.enable()) { error in
-            XCTAssertEqual(error as? SystemSleepOverrideError, .notOnACPower)
-        }
-        XCTAssertNotNil(store.snapshot)
-        XCTAssertFalse(runner.calls.contains { $0.0 == "/usr/bin/osascript" })
+        #expect(throws: SystemSleepOverrideError.notOnACPower) { try controller.enable() }
+        #expect(store.snapshot != nil)
+        #expect(!(runner.calls.contains { $0.0 == "/usr/bin/osascript" }))
     }
 
-    func testUnreadableSnapshotBlocksEnableWithEmergencyInstructions() {
+    @Test func testUnreadableSnapshotBlocksEnableWithEmergencyInstructions() {
         let store = Store(readError: NSError(domain: "test", code: 1))
         let controller = SystemSleepOverrideController(runner: Runner(outputs: [pmsetOutput(battery: 0, ac: 0, ups: 0)]), store: store, powerSourceProvider: Source(.AC))
 
-        XCTAssertTrue(controller.diagnostic?.contains("Restore manually with: sudo /usr/bin/pmset -a disablesleep 0.") == true)
-        XCTAssertThrowsError(try controller.enable()) { error in
-            XCTAssertTrue(error.localizedDescription.contains("Restore manually with: sudo /usr/bin/pmset -a disablesleep 0."))
-        }
+        #expect(controller.diagnostic?.contains("Restore manually with: sudo /usr/bin/pmset -a disablesleep 0.") == true)
+        let error = #expect(throws: (any Error).self) { try controller.enable() }
+        #expect(error?.localizedDescription.contains("Restore manually with: sudo /usr/bin/pmset -a disablesleep 0.") == true)
     }
 
-    func testVerificationPreservesQueryFailure() throws {
+    @Test func testVerificationPreservesQueryFailure() throws {
         let prior = try SystemSleepOverrideSnapshot(batteryPower: 0, acPower: 0, upsPower: 0)
         let runner = Runner(outputs: [pmsetOutput(battery: 1, ac: 1, ups: 1), "verification failed"], statuses: [0, 1])
         let controller = SystemSleepOverrideController(runner: runner, store: Store(snapshot: prior), powerSourceProvider: Source(.AC))
 
-        XCTAssertThrowsError(try controller.restore()) { error in
-            XCTAssertEqual(error as? SystemSleepOverrideError, .commandFailed("verification failed"))
-        }
+        #expect(throws: SystemSleepOverrideError.commandFailed("verification failed")) { try controller.restore() }
     }
 
-    func testDefaultStateIsOff() {
+    @Test func testDefaultStateIsOff() {
         let controller = SystemSleepOverrideController(runner: Runner(outputs: [pmsetOutput(battery: 0, ac: 0, ups: 0)]), store: Store(), powerSourceProvider: Source(.AC))
-        XCTAssertFalse(controller.isEnabled)
+        #expect(!controller.isEnabled)
     }
 }
 

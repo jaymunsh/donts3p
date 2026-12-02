@@ -52,6 +52,8 @@ Scripts/package-adhoc.sh
 
 The app is generated at `build/donts3p.app`, and the distributable archive at `release/donts3p-macos-arm64.zip`.
 
+Run the tests with `swift test`. They use Swift Testing, which ships with the Command Line Tools, so Xcode is not required.
+
 ## Usage
 
 Open donts3p and use its menu-bar icon:

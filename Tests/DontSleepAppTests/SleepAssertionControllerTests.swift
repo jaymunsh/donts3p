@@ -1,74 +1,75 @@
 import IOKit.pwr_mgt
-import XCTest
+import Foundation
+import Testing
 @testable import donts3p
 import DontSleepShared
 
-final class SleepAssertionControllerTests: XCTestCase {
-    func testActiveSampleIsFreshAtZeroAge() {
+struct SleepAssertionControllerTests {
+    @Test func testActiveSampleIsFreshAtZeroAge() {
         let now = Date(timeIntervalSinceReferenceDate: 1_000)
         let observation = AssertionObservation(state: .active, sampledAt: now)
 
-        XCTAssertTrue(observation.isFreshActive(now: now))
+        #expect(observation.isFreshActive(now: now))
     }
 
-    func testActiveSampleIsFreshAtExactMaximumAge() {
+    @Test func testActiveSampleIsFreshAtExactMaximumAge() {
         let now = Date(timeIntervalSinceReferenceDate: 1_000)
         let observation = AssertionObservation(state: .active, sampledAt: now.addingTimeInterval(-35))
 
-        XCTAssertTrue(observation.isFreshActive(now: now, maximumAge: 35))
+        #expect(observation.isFreshActive(now: now, maximumAge: 35))
     }
 
-    func testActiveSampleIsInactiveJustPastMaximumAge() {
+    @Test func testActiveSampleIsInactiveJustPastMaximumAge() {
         let now = Date(timeIntervalSinceReferenceDate: 1_000)
         let observation = AssertionObservation(state: .active, sampledAt: now.addingTimeInterval(-35.001))
 
-        XCTAssertFalse(observation.isFreshActive(now: now, maximumAge: 35))
+        #expect(!(observation.isFreshActive(now: now, maximumAge: 35)))
     }
 
-    func testFutureDatedActiveSampleIsInactive() {
+    @Test func testFutureDatedActiveSampleIsInactive() {
         let now = Date(timeIntervalSinceReferenceDate: 1_000)
         let observation = AssertionObservation(state: .active, sampledAt: now.addingTimeInterval(1))
 
-        XCTAssertFalse(observation.isFreshActive(now: now))
+        #expect(!(observation.isFreshActive(now: now)))
     }
 
-    func testActiveSampleIsInactiveWithNegativeMaximumAge() {
+    @Test func testActiveSampleIsInactiveWithNegativeMaximumAge() {
         let now = Date(timeIntervalSinceReferenceDate: 1_000)
         let observation = AssertionObservation(state: .active, sampledAt: now)
 
-        XCTAssertFalse(observation.isFreshActive(now: now, maximumAge: -1))
+        #expect(!(observation.isFreshActive(now: now, maximumAge: -1)))
     }
 
-    func testReleaseFailureLeavesPendingObservation() {
+    @Test func testReleaseFailureLeavesPendingObservation() {
         let provider = AssertionProvider(active: true, releaseFails: true)
         let controller = SleepAssertionController(provider: provider)
         controller.enable()
-        XCTAssertFalse(controller.release())
-        XCTAssertEqual(controller.observation.state, .failed("off-release-pending"))
+        #expect(!controller.release())
+        #expect(controller.observation.state == .failed("off-release-pending"))
     }
-    func testStatusIconMapsFreshActiveObservationToCheckmark() {
+    @Test func testStatusIconMapsFreshActiveObservationToCheckmark() {
         let now = Date()
         let state = Donts3pStatusIconState(observation: AssertionObservation(state: .active, sampledAt: now), now: now)
 
-        XCTAssertEqual(state.badgeSymbolName, "checkmark.circle.fill")
-        XCTAssertEqual(state.accessibilityLabel, "donts3p: sleep prevention active")
+        #expect(state.badgeSymbolName == "checkmark.circle.fill")
+        #expect(state.accessibilityLabel == "donts3p: sleep prevention active")
     }
 
-    func testStatusIconMapsStaleAndFailedObservationsToX() {
+    @Test func testStatusIconMapsStaleAndFailedObservationsToX() {
         let now = Date()
         let stale = Donts3pStatusIconState(observation: AssertionObservation(state: .active, sampledAt: now.addingTimeInterval(-36)), now: now)
         let failed = Donts3pStatusIconState(observation: AssertionObservation(state: .failed("create"), sampledAt: now), now: now)
 
-        XCTAssertEqual(stale.badgeSymbolName, "xmark.circle.fill")
-        XCTAssertEqual(failed.accessibilityLabel, "donts3p: sleep prevention inactive")
+        #expect(stale.badgeSymbolName == "xmark.circle.fill")
+        #expect(failed.accessibilityLabel == "donts3p: sleep prevention inactive")
     }
-    func testDonts3pLaunchAgentContractUsesFixedCurrentAndLegacyPaths() {
+    @Test func testDonts3pLaunchAgentContractUsesFixedCurrentAndLegacyPaths() {
         let home = URL(fileURLWithPath: "/tmp/donts3p-test-home")
-        XCTAssertEqual(LaunchAgentContract.appBundleIdentifier, "org.donts3p")
-        XCTAssertEqual(LaunchAgentContract.recoveryLabel, "org.donts3p.recovery")
-        XCTAssertEqual(LaunchAgentContract.applicationURL.path, "/Applications/donts3p.app")
-        XCTAssertEqual(LaunchAgentContract.stateDirectory(homeDirectory: home).path, "/tmp/donts3p-test-home/Library/Application Support/org.donts3p")
-        XCTAssertEqual(LaunchAgentContract.legacyRecoveryLabel, "org.dontsleep.recovery")
+        #expect(LaunchAgentContract.appBundleIdentifier == "org.donts3p")
+        #expect(LaunchAgentContract.recoveryLabel == "org.donts3p.recovery")
+        #expect(LaunchAgentContract.applicationURL.path == "/Applications/donts3p.app")
+        #expect(LaunchAgentContract.stateDirectory(homeDirectory: home).path == "/tmp/donts3p-test-home/Library/Application Support/org.donts3p")
+        #expect(LaunchAgentContract.legacyRecoveryLabel == "org.dontsleep.recovery")
     }
 }
 

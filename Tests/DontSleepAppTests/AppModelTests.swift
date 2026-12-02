@@ -1,29 +1,31 @@
 import IOKit.pwr_mgt
-import XCTest
+import Foundation
+import Testing
 @testable import donts3p
+import DontSleepShared
 
 @MainActor
-final class AppModelTests: XCTestCase {
-    func testRecoveryLaunchHonorsDurableIntentWithoutReconciliation() {
+struct AppModelTests {
+    @Test func testRecoveryLaunchHonorsDurableIntentWithoutReconciliation() {
         let intent = Intent(stored: true)
         let recovery = Recovery()
         let model = makeModel(intent: intent, recovery: recovery)
         model.launch(recovery: true)
-        XCTAssertTrue(model.desiredActive)
-        XCTAssertTrue(model.isProtected)
-        XCTAssertTrue(recovery.events.isEmpty)
+        #expect(model.desiredActive)
+        #expect(model.isProtected)
+        #expect(recovery.events.events.isEmpty)
     }
 
-    func testFirstNormalLaunchEnablesIntentAndRecoveryBeforeAssertion() {
+    @Test func testFirstNormalLaunchEnablesIntentAndRecoveryBeforeAssertion() {
         let events = EventLog()
         let intent = Intent(stored: nil, events: events)
         let recovery = Recovery(events: events)
         let model = makeModel(intent: intent, recovery: recovery, events: events)
         model.launch(recovery: false)
-        XCTAssertTrue(model.desiredActive)
-        XCTAssertEqual(events.events, ["intent:true", "recovery:enable", "create"])
+        #expect(model.desiredActive)
+        #expect(events.events == ["intent:true", "recovery:enable", "create"])
     }
-    func testFirstNormalLaunchPublishesBatteryWarningSynchronously() {
+    @Test func testFirstNormalLaunchPublishesBatteryWarningSynchronously() {
         let warningStore = Warnings()
         let model = AppModel(
             controller: SleepAssertionController(provider: AssertionProvider(events: EventLog())),
@@ -35,11 +37,11 @@ final class AppModelTests: XCTestCase {
 
         model.launch(recovery: false)
 
-        XCTAssertTrue(model.isBatteryWarningVisible)
-        XCTAssertTrue(warningStore.warned)
+        #expect(model.isBatteryWarningVisible)
+        #expect(warningStore.warned)
     }
 
-    func testFirstNormalLaunchPublishesMissingBootIDDiagnosticSynchronously() {
+    @Test func testFirstNormalLaunchPublishesMissingBootIDDiagnosticSynchronously() {
         let model = AppModel(
             controller: SleepAssertionController(provider: AssertionProvider(events: EventLog())),
             intentStore: Intent(stored: nil),
@@ -50,63 +52,63 @@ final class AppModelTests: XCTestCase {
 
         model.launch(recovery: false)
 
-        XCTAssertTrue(model.isBatteryWarningVisible)
-        XCTAssertEqual(model.terminalOffDiagnostic, "Unable to determine the current boot session; battery warnings will not be deduplicated.")
+        #expect(model.isBatteryWarningVisible)
+        #expect(model.terminalOffDiagnostic == "Unable to determine the current boot session; battery warnings will not be deduplicated.")
     }
 
 
-    func testNormalLaunchWithStoredFalsePerformsFullEnable() {
+    @Test func testNormalLaunchWithStoredFalsePerformsFullEnable() {
         let events = EventLog()
         let intent = Intent(stored: false, events: events)
         let model = makeModel(intent: intent, recovery: Recovery(events: events), events: events)
 
         model.launch(recovery: false)
 
-        XCTAssertTrue(model.desiredActive)
-        XCTAssertEqual(events.events, ["intent:true", "recovery:enable", "create"])
+        #expect(model.desiredActive)
+        #expect(events.events == ["intent:true", "recovery:enable", "create"])
     }
 
-    func testFalseRecoveryLaunchTerminatesWithoutMutationOrLifecycle() {
+    @Test func testFalseRecoveryLaunchTerminatesWithoutMutationOrLifecycle() {
         let events = EventLog()
         let terminator = Terminator(events: events)
         let model = makeModel(intent: Intent(stored: false, events: events), recovery: Recovery(events: events), terminator: terminator, events: events)
 
         model.launch(recovery: true)
 
-        XCTAssertEqual(events.events, ["terminate"])
-        XCTAssertFalse(model.desiredActive)
+        #expect(events.events == ["terminate"])
+        #expect(!model.desiredActive)
     }
 
-    func testRegistrationFailureStillCreatesAssertion() {
+    @Test func testRegistrationFailureStillCreatesAssertion() {
         let events = EventLog()
         let intent = Intent(stored: false, events: events)
         let model = makeModel(intent: intent, recovery: Recovery(enableError: Failure.failed, events: events), events: events)
         model.enableAndActivate()
-        XCTAssertTrue(model.desiredActive)
-        XCTAssertTrue(model.isProtected)
-        XCTAssertEqual(events.events, ["intent:true", "recovery:enable", "create"])
-        XCTAssertNotNil(model.terminalOffDiagnostic)
+        #expect(model.desiredActive)
+        #expect(model.isProtected)
+        #expect(events.events == ["intent:true", "recovery:enable", "create"])
+        #expect(model.terminalOffDiagnostic != nil)
     }
 
-    func testPendingLoginItemApprovalStillCreatesAssertionWithoutDiagnostic() {
+    @Test func testPendingLoginItemApprovalStillCreatesAssertionWithoutDiagnostic() {
         let events = EventLog()
         let model = makeModel(intent: Intent(stored: false, events: events), recovery: Recovery(enableError: RecoveryManagerError.requiresApproval, events: events), events: events)
         model.enableAndActivate()
-        XCTAssertTrue(model.isProtected)
-        XCTAssertEqual(events.events, ["intent:true", "recovery:enable", "create"])
-        XCTAssertNil(model.terminalOffDiagnostic)
+        #expect(model.isProtected)
+        #expect(events.events == ["intent:true", "recovery:enable", "create"])
+        #expect(model.terminalOffDiagnostic == nil)
     }
 
-    func testOffPersistsFalseBeforeRecoveryRemovalAndRelease() {
+    @Test func testOffPersistsFalseBeforeRecoveryRemovalAndRelease() {
         let events = EventLog()
         let intent = Intent(stored: true, events: events)
         let model = makeModel(intent: intent, recovery: Recovery(events: events), events: events)
         model.launch(recovery: true)
         events.events.removeAll()
         model.disable()
-        XCTAssertEqual(events.events, ["intent:false", "recovery:disable", "release"])
+        #expect(events.events == ["intent:false", "recovery:disable", "release"])
     }
-    func testOffReleasesAssertionWhenRecoveryUnregisterFails() {
+    @Test func testOffReleasesAssertionWhenRecoveryUnregisterFails() {
         let events = EventLog()
         let recovery = Recovery(disableError: Failure.failed, events: events)
         let model = makeModel(intent: Intent(stored: true, events: events), recovery: recovery, events: events)
@@ -115,10 +117,10 @@ final class AppModelTests: XCTestCase {
 
         model.disable()
 
-        XCTAssertEqual(events.events, ["intent:false", "recovery:disable", "release"])
-        XCTAssertEqual(model.terminalOffDiagnostic, "Unable to disable recovery: failed")
+        #expect(events.events == ["intent:false", "recovery:disable", "release"])
+        #expect(model.terminalOffDiagnostic == "Unable to disable recovery: failed")
     }
-    func testReleaseClassifiesOnlyAfterInitialAttemptAndThreeRetries() {
+    @Test func testReleaseClassifiesOnlyAfterInitialAttemptAndThreeRetries() {
         let events = EventLog()
         let model = AppModel(
             controller: SleepAssertionController(provider: FlakyAssertionProvider(events: events, failures: 4)),
@@ -135,23 +137,23 @@ final class AppModelTests: XCTestCase {
         model.retryPendingRelease()
         model.retryPendingRelease()
 
-        XCTAssertEqual(events.events, [
+        #expect(events.events == [
             "intent:false", "recovery:disable",
             "release", "release", "release", "release", "terminate",
         ])
-        XCTAssertEqual(model.terminalOffDiagnostic, "Unable to release sleep assertion after retries; quitting to let process teardown release it.")
+        #expect(model.terminalOffDiagnostic == "Unable to release sleep assertion after retries; quitting to let process teardown release it.")
     }
 
-    func testQuitCleansUpBeforeTermination() {
+    @Test func testQuitCleansUpBeforeTermination() {
         let events = EventLog()
         let terminator = Terminator(events: events)
         let model = makeModel(intent: Intent(stored: true, events: events), recovery: Recovery(events: events), terminator: terminator, events: events)
         model.launch(recovery: true)
         events.events.removeAll()
         model.quit()
-        XCTAssertEqual(events.events, ["intent:false", "recovery:disable", "release", "terminate"])
+        #expect(events.events == ["intent:false", "recovery:disable", "release", "terminate"])
     }
-    func testQuitTerminatesAfterPendingReleaseEventuallySucceeds() {
+    @Test func testQuitTerminatesAfterPendingReleaseEventuallySucceeds() {
         let events = EventLog()
         let provider = FlakyAssertionProvider(events: events, failures: 1)
         let model = AppModel(
@@ -164,9 +166,9 @@ final class AppModelTests: XCTestCase {
         model.launch(recovery: true)
         events.events.removeAll()
         model.quit()
-        XCTAssertEqual(events.events, ["intent:false", "recovery:disable", "release"])
+        #expect(events.events == ["intent:false", "recovery:disable", "release"])
         model.retryPendingRelease()
-        XCTAssertEqual(events.events, ["intent:false", "recovery:disable", "release", "release", "terminate"])
+        #expect(events.events == ["intent:false", "recovery:disable", "release", "release", "terminate"])
     }
 
     private func makeModel(intent: Intent, recovery: Recovery, terminator: Terminator = Terminator(), events: EventLog = EventLog()) -> AppModel {

@@ -1,44 +1,45 @@
-import XCTest
+import Foundation
+import Testing
 @testable import donts3p
 
-final class PowerSourceMonitorTests: XCTestCase {
-    func testBatteryWarningIsDeduplicatedAndACResetsIt() {
+struct PowerSourceMonitorTests {
+    @Test func testBatteryWarningIsDeduplicatedAndACResetsIt() {
         let source = Source(onBattery: true)
         let store = WarningStore()
         let monitor = PowerSourceMonitor(provider: source, store: store, bootID: "boot")
-        XCTAssertTrue(monitor.sample())
-        XCTAssertFalse(monitor.sample())
+        #expect(monitor.sample())
+        #expect(!monitor.sample())
         source.state = .AC
-        XCTAssertFalse(monitor.sample())
+        #expect(!monitor.sample())
         source.state = .battery
-        XCTAssertTrue(monitor.sample())
+        #expect(monitor.sample())
     }
-    func testUnavailablePowerSourcePreservesBatteryWarningLatch() {
+    @Test func testUnavailablePowerSourcePreservesBatteryWarningLatch() {
         let source = Source(state: .battery)
         let store = WarningStore()
         let monitor = PowerSourceMonitor(provider: source, store: store, bootID: "boot")
 
-        XCTAssertTrue(monitor.sample())
+        #expect(monitor.sample())
         source.state = .unavailable
-        XCTAssertFalse(monitor.sample())
+        #expect(!monitor.sample())
         source.state = .battery
-        XCTAssertFalse(monitor.sample())
+        #expect(!monitor.sample())
     }
 
-    func testSameBootSessionDeduplicatesAcrossRelaunches() {
+    @Test func testSameBootSessionDeduplicatesAcrossRelaunches() {
         let store = WarningStore()
-        XCTAssertTrue(PowerSourceMonitor(provider: Source(onBattery: true), store: store, bootID: "stable-boot").sample())
-        XCTAssertFalse(PowerSourceMonitor(provider: Source(onBattery: true), store: store, bootID: "stable-boot").sample())
-        XCTAssertTrue(PowerSourceMonitor(provider: Source(onBattery: true), store: store, bootID: "new-boot").sample())
+        #expect(PowerSourceMonitor(provider: Source(onBattery: true), store: store, bootID: "stable-boot").sample())
+        #expect(!(PowerSourceMonitor(provider: Source(onBattery: true), store: store, bootID: "stable-boot").sample()))
+        #expect(PowerSourceMonitor(provider: Source(onBattery: true), store: store, bootID: "new-boot").sample())
     }
-    func testMissingBootIDDoesNotPersistDeduplication() {
+    @Test func testMissingBootIDDoesNotPersistDeduplication() {
         let source = Source(onBattery: true)
         let store = WarningStore()
         let monitor = PowerSourceMonitor(provider: source, store: store, bootSessionIdentifier: MissingBootID())
-        XCTAssertTrue(monitor.bootIDUnavailable)
-        XCTAssertTrue(monitor.sample())
-        XCTAssertTrue(monitor.sample())
-        XCTAssertTrue(store.values.isEmpty)
+        #expect(monitor.bootIDUnavailable)
+        #expect(monitor.sample())
+        #expect(monitor.sample())
+        #expect(store.values.isEmpty)
     }
 
 }

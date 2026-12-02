@@ -1,6 +1,12 @@
 // swift-tools-version: 5.10
 import PackageDescription
 
+// Command Line Tools ship Swift Testing's macro plugin in a subdirectory the
+// default build system does not search; Xcode toolchains ignore this path.
+let testSettings: [SwiftSetting] = [
+    .unsafeFlags(["-plugin-path", "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing"]),
+]
+
 let package = Package(
     name: "donts3p",
     platforms: [.macOS(.v14)],
@@ -26,12 +32,14 @@ let package = Package(
         .testTarget(
             name: "donts3pAppTests",
             dependencies: ["donts3p"],
-            path: "Tests/DontSleepAppTests"
+            path: "Tests/DontSleepAppTests",
+            swiftSettings: testSettings
         ),
         .testTarget(
             name: "donts3pSupervisorTests",
             dependencies: ["donts3pRecoverySupervisor"],
-            path: "Tests/DontSleepSupervisorTests"
+            path: "Tests/DontSleepSupervisorTests",
+            swiftSettings: testSettings
         ),
     ]
 )

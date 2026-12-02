@@ -1,58 +1,58 @@
 import Darwin
 import Foundation
-import XCTest
+import Testing
 @testable import donts3pRecoverySupervisor
 import DontSleepShared
 
-final class RecoverySupervisorTests: XCTestCase {
-    func testMalformedLeaseIsAnOperationalFailure() {
+struct RecoverySupervisorTests {
+    @Test func testMalformedLeaseIsAnOperationalFailure() {
         let fs = MemoryFileSystem(files: [url("lease"): Data("not-json".utf8)])
         let store = RecoveryLaunchLeaseStore(leaseURL: url("lease"), fileSystem: fs, clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("boot"))
-        XCTAssertThrowsError(try store.activeLease())
+        #expect(throws: (any Error).self) { try store.activeLease() }
     }
 
-    func testStaleLeaseDoesNotSuppressNewLease() throws {
+    @Test func testStaleLeaseDoesNotSuppressNewLease() throws {
         let fs = MemoryFileSystem(files: [url("lease"): try JSONEncoder().encode(RecoveryLaunchLease(uuid: UUID(), bootID: "boot", machContinuousDeadlineTicks: 100))])
         let store = RecoveryLaunchLeaseStore(leaseURL: url("lease"), fileSystem: fs, clock: FixedClock(ticks: 100), bootIdentifier: FixedBootID("boot"))
-        XCTAssertNotNil(try store.acquire(validForTicks: 30))
+        #expect(try store.acquire(validForTicks: 30) != nil)
     }
 
-    func testBootChangeInvalidatesLeaseRegardlessOfDeadline() throws {
+    @Test func testBootChangeInvalidatesLeaseRegardlessOfDeadline() throws {
         let fs = MemoryFileSystem(files: [url("lease"): try JSONEncoder().encode(RecoveryLaunchLease(uuid: UUID(), bootID: "old", machContinuousDeadlineTicks: UInt64.max))])
         let store = RecoveryLaunchLeaseStore(leaseURL: url("lease"), fileSystem: fs, clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("new"))
-        XCTAssertNil(try store.activeLease())
+        #expect(try store.activeLease() == nil)
     }
 
-    func testLeaseUsesContinuousTicksNotWallClock() throws {
+    @Test func testLeaseUsesContinuousTicksNotWallClock() throws {
         let lease = RecoveryLaunchLease(uuid: UUID(), bootID: "boot", machContinuousDeadlineTicks: 20)
-        XCTAssertTrue(lease.isValid(currentBootID: "boot", currentTicks: 19))
-        XCTAssertFalse(lease.isValid(currentBootID: "boot", currentTicks: 20))
+        #expect(lease.isValid(currentBootID: "boot", currentTicks: 19))
+        #expect(!(lease.isValid(currentBootID: "boot", currentTicks: 20)))
     }
-    func testMalformedLeaseIsPreservedAndReclaimedByNewOwner() throws {
+    @Test func testMalformedLeaseIsPreservedAndReclaimedByNewOwner() throws {
         let leaseURL = url("malformed-reclaim")
         let malformed = Data("not-json".utf8)
         let fs = MemoryFileSystem(files: [leaseURL: malformed])
         let store = RecoveryLaunchLeaseStore(leaseURL: leaseURL, fileSystem: fs, clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("boot"))
 
-        let lease = try XCTUnwrap(store.acquire(validForTicks: 30))
-        XCTAssertEqual(try fs.readData(at: leaseURL.appendingPathExtension("malformed")), malformed)
-        XCTAssertEqual(try JSONDecoder().decode(RecoveryLaunchLease.self, from: fs.readData(at: leaseURL)).uuid, lease.uuid)
+        let lease = try #require(try store.acquire(validForTicks: 30))
+        #expect(try fs.readData(at: leaseURL.appendingPathExtension("malformed")) == malformed)
+        #expect(try JSONDecoder().decode(RecoveryLaunchLease.self, from: fs.readData(at: leaseURL)).uuid == lease.uuid)
     }
 
-    func testLeaseRenewalRejectsTokenMismatch() throws {
+    @Test func testLeaseRenewalRejectsTokenMismatch() throws {
         let leaseURL = url("renewal")
         let fs = MemoryFileSystem()
         let store = RecoveryLaunchLeaseStore(leaseURL: leaseURL, fileSystem: fs, clock: FixedClock(ticks: 1), bootIdentifier: FixedBootID("boot"))
-        let lease = try XCTUnwrap(store.acquire(validForTicks: 30))
+        let lease = try #require(try store.acquire(validForTicks: 30))
         try fs.writeAtomically(try JSONEncoder().encode(RecoveryLaunchLease(uuid: UUID(), bootID: "boot", machContinuousDeadlineTicks: 30)), to: leaseURL)
 
-        XCTAssertThrowsError(try store.renew(lease, validForTicks: 30))
+        #expect(throws: (any Error).self) { try store.renew(lease, validForTicks: 30) }
     }
 
-    func testLeaseBudgetCoversRetriesLaunchServicesAndHandoff() {
-        XCTAssertEqual(RecoverySupervisor.leaseBudgetSeconds, 86)
+    @Test func testLeaseBudgetCoversRetriesLaunchServicesAndHandoff() {
+        #expect(RecoverySupervisor.leaseBudgetSeconds == 86)
     }
-    func testResidentMonitorRecoversAfterLaterGUILockLoss() {
+    @Test func testResidentMonitorRecoversAfterLaterGUILockLoss() {
         let root = url("later-lock-loss")
         let intentURL = root.appendingPathComponent("intent")
         let fs = MemoryFileSystem(files: [intentURL: Data("enabled".utf8)])
@@ -71,11 +71,11 @@ final class RecoverySupervisorTests: XCTestCase {
             liveness: SequencedLiveness([true, false, false])
         )
 
-        XCTAssertEqual(runner.run(), .success)
-        XCTAssertEqual(launcher.calls, 1)
+        #expect(runner.run() == .success)
+        #expect(launcher.calls == 1)
     }
 
-    func testDuplicateLeaseSuppressesRecovery() throws {
+    @Test func testDuplicateLeaseSuppressesRecovery() throws {
         let root = url("state")
         let fs = MemoryFileSystem(files: [
             root.appendingPathComponent("intent"): Data("enabled\n".utf8),
@@ -83,37 +83,37 @@ final class RecoverySupervisorTests: XCTestCase {
         ])
         let launcher = FakeLauncher(results: [])
         let runner = makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher)
-        XCTAssertEqual(runner.run(), .success)
-        XCTAssertEqual(launcher.calls, 0)
+        #expect(runner.run() == .success)
+        #expect(launcher.calls == 0)
     }
 
-    func testFalseIntentExitsSuccessfullyWithoutRecovery() {
+    @Test func testFalseIntentExitsSuccessfullyWithoutRecovery() {
         let root = url("false-intent")
         let fs = MemoryFileSystem(files: [root.appendingPathComponent("intent"): Data("disabled".utf8)])
         let launcher = FakeLauncher(results: [])
-        XCTAssertEqual(makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher).run(), .success)
-        XCTAssertEqual(launcher.calls, 0)
+        #expect(makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher).run() == .success)
+        #expect(launcher.calls == 0)
     }
 
-    func testStalePersistentLockFileDoesNotSuppressRecovery() {
+    @Test func testStalePersistentLockFileDoesNotSuppressRecovery() {
         let lockURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         FileManager.default.createFile(atPath: lockURL.path, contents: Data())
         defer { try? FileManager.default.removeItem(at: lockURL) }
-        XCTAssertFalse(AppLivenessMonitor(runLockURL: lockURL, lockProbe: AdvisoryLockProbe()).appIsAlive())
+        #expect(!(AppLivenessMonitor(runLockURL: lockURL, lockProbe: AdvisoryLockProbe()).appIsAlive()))
     }
 
-    func testLiveLockSuppressesRecovery() {
-        XCTAssertTrue(AppLivenessMonitor(runLockURL: url("live.lock"), lockProbe: FixedLockProbe(true)).appIsAlive())
+    @Test func testLiveLockSuppressesRecovery() {
+        #expect(AppLivenessMonitor(runLockURL: url("live.lock"), lockProbe: FixedLockProbe(true)).appIsAlive())
     }
 
-    func testRecoveryLeaseRemainsAfterOpenBeforeGUIClaimsLock() {
+    @Test func testRecoveryLeaseRemainsAfterOpenBeforeGUIClaimsLock() {
         let root = url("handoff")
         let fs = MemoryFileSystem(files: [root.appendingPathComponent("intent"): Data("enabled".utf8)])
         let runner = makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: FakeLauncher(results: [true]), liveness: FixedLiveness(false))
-        XCTAssertEqual(runner.run(), .success)
-        XCTAssertTrue(fs.fileExists(at: root.appendingPathComponent("lease")))
+        #expect(runner.run() == .success)
+        #expect(fs.fileExists(at: root.appendingPathComponent("lease")))
     }
-    func testAcceptedOpenPollsThroughHandoffWithoutDuplicateLaunchAndClearsLeaseOnLock() {
+    @Test func testAcceptedOpenPollsThroughHandoffWithoutDuplicateLaunchAndClearsLeaseOnLock() {
         let root = url("accepted-open-handoff")
         let intentURL = root.appendingPathComponent("intent")
         let fs = MemoryFileSystem(files: [intentURL: Data("enabled".utf8)])
@@ -132,13 +132,13 @@ final class RecoverySupervisorTests: XCTestCase {
             liveness: SequencedLiveness([false, false, false, false, true])
         )
 
-        XCTAssertEqual(runner.run(), .success)
-        XCTAssertEqual(launcher.calls, 1)
-        XCTAssertFalse(fs.fileExists(at: root.appendingPathComponent("lease")))
+        #expect(runner.run() == .success)
+        #expect(launcher.calls == 1)
+        #expect(!(fs.fileExists(at: root.appendingPathComponent("lease"))))
     }
 
 
-    func testSimultaneousLeaseAcquisitionHasOneWinner() {
+    @Test func testSimultaneousLeaseAcquisitionHasOneWinner() {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let leaseURL = root.appendingPathComponent("lease")
@@ -154,22 +154,22 @@ final class RecoverySupervisorTests: XCTestCase {
                 resultLock.unlock()
             }
         }
-        XCTAssertEqual(winners, 1)
+        #expect(winners == 1)
     }
 
-    func testLaunchServicesTimeoutIsTypedAndLateCallbackDoesNotSucceed() {
+    @Test func testLaunchServicesTimeoutIsTypedAndLateCallbackDoesNotSucceed() {
         let applicationURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         FileManager.default.createFile(atPath: applicationURL.path, contents: Data())
         defer { try? FileManager.default.removeItem(at: applicationURL) }
         let launcher = LaunchServicesRecoveryLauncher(applicationURL: applicationURL, opener: DelayedOpener(), timeout: .milliseconds(1))
-        XCTAssertThrowsError(try launcher.launchRecovery()) { error in
-            guard case RecoveryLaunchError.completionTimedOut = error else {
-                return XCTFail("Expected a LaunchServices completion timeout, got \(error)")
-            }
+        let error = #expect(throws: RecoveryLaunchError.self) { try launcher.launchRecovery() }
+        guard case .completionTimedOut = error else {
+            Issue.record("Expected a LaunchServices completion timeout, got \(String(describing: error))")
+            return
         }
     }
 
-    func testRecoveryAttemptsAreBoundedAndPersistDegradedState() {
+    @Test func testRecoveryAttemptsAreBoundedAndPersistDegradedState() throws {
         let root = url("bounded")
         let fs = MemoryFileSystem(files: [root.appendingPathComponent("intent"): Data("enabled".utf8)])
         let launcher = FakeLauncher(results: [false, false, false, false, false])
@@ -181,17 +181,17 @@ final class RecoverySupervisorTests: XCTestCase {
             }
         }
         let runner = makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher, scheduler: scheduler)
-        XCTAssertEqual(runner.run(), .success)
-        XCTAssertEqual(launcher.calls, 4)
-        XCTAssertEqual(scheduler.delays, [1, 5, 30, 1, 1])
+        #expect(runner.run() == .success)
+        #expect(launcher.calls == 4)
+        #expect(scheduler.delays == [1, 5, 30, 1, 1])
         let degraded = try JSONDecoder().decode(DegradedState.self, from: fs.readData(at: root.appendingPathComponent("degraded")))
-        XCTAssertTrue(degraded.lastLaunchFailureType.contains("LaunchFailure"))
-        XCTAssertEqual(degraded.attemptCount, 4)
-        XCTAssertEqual(degraded.bootID, "boot")
-        XCTAssertEqual(degraded.machContinuousTicks, 1)
-        XCTAssertFalse(degraded.lastLaunchFailureTimestamp.isEmpty)
+        #expect(degraded.lastLaunchFailureType.contains("LaunchFailure"))
+        #expect(degraded.attemptCount == 4)
+        #expect(degraded.bootID == "boot")
+        #expect(degraded.machContinuousTicks == 1)
+        #expect(!degraded.lastLaunchFailureTimestamp.isEmpty)
     }
-    func testPersistedDegradedStateSuppressesLaunches() {
+    @Test func testPersistedDegradedStateSuppressesLaunches() {
         let root = url("persisted-degraded")
         let intentURL = root.appendingPathComponent("intent")
         let fs = MemoryFileSystem(files: [
@@ -203,23 +203,23 @@ final class RecoverySupervisorTests: XCTestCase {
         }
         let launcher = FakeLauncher(results: [true])
 
-        XCTAssertEqual(makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher, scheduler: scheduler).run(), .success)
-        XCTAssertEqual(launcher.calls, 0)
+        #expect(makeRunner(root: root, fs: fs, clock: FixedClock(ticks: 1), launcher: launcher, scheduler: scheduler).run() == .success)
+        #expect(launcher.calls == 0)
     }
 
 
-    func testDurableWriteSynchronizesFileBeforeRenameAndDirectoryAfterward() throws {
+    @Test func testDurableWriteSynchronizesFileBeforeRenameAndDirectoryAfterward() throws {
         let operations = RecordingDurableFileOperations()
         try DurableAtomicFileWriter(operations: operations).write(Data("lease".utf8), to: url("durable/lease"))
 
-        XCTAssertEqual(operations.events, ["createDirectory", "createTemporaryFile:384", "write", "fsyncFile", "close", "rename", "fsyncDirectory"])
+        #expect(operations.events == ["createDirectory", "createTemporaryFile:384", "write", "fsyncFile", "close", "rename", "fsyncDirectory"])
     }
 
-    func testDurableWriteDoesNotRenameWhenFileSyncFails() {
+    @Test func testDurableWriteDoesNotRenameWhenFileSyncFails() {
         let operations = RecordingDurableFileOperations(failOnFileSync: true)
 
-        XCTAssertThrowsError(try DurableAtomicFileWriter(operations: operations).write(Data("lease".utf8), to: url("durable/lease")))
-        XCTAssertEqual(operations.events, ["createDirectory", "createTemporaryFile:384", "write", "fsyncFile", "close", "removeTemporary"])
+        #expect(throws: (any Error).self) { try DurableAtomicFileWriter(operations: operations).write(Data("lease".utf8), to: url("durable/lease")) }
+        #expect(operations.events == ["createDirectory", "createTemporaryFile:384", "write", "fsyncFile", "close", "removeTemporary"])
     }
 
     private func makeRunner(root: URL, fs: MemoryFileSystem, clock: FixedClock, launcher: FakeLauncher, scheduler: FakeScheduler? = nil, liveness: AppLivenessMonitoring = FixedLiveness(false)) -> RecoverySupervisor {

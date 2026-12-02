@@ -261,7 +261,7 @@ final class ActivationListener {
 }
 
 final class SingleInstanceCoordinator {
-    enum Acquisition { case owner, forwarded(ActivationReply?), recoveryLoser }
+    enum Acquisition: Equatable { case owner, forwarded(ActivationReply?), recoveryLoser }
     private let lock: InstanceLocking
     private let requester: ActivationRequesting
 
