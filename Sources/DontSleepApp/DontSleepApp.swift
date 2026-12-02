@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let instance = SingleInstanceCoordinator()
     private var activationListener: ActivationListener?
     private var statusBarController: StatusBarController?
+    private var model: AppModel?
     private var isShowingAlreadyRunningAlert = false
 
     static func main() {
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let model = AppModel()
+        self.model = model
         let listener = ActivationListener { [weak self] in
             let reply: ActivationReply
             if model.desiredActive {
@@ -43,6 +45,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         activationListener = listener
         statusBarController = StatusBarController(model: model)
         model.launch(recovery: recovery)
+    }
+
+    /// Launch Services reopens a running app in place (Finder, Spotlight, `open`)
+    /// instead of starting a second instance, so the socket path never sees it.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let model {
+            if !model.desiredActive { model.enableAndActivate() } else { model.handleWakeOrActivation() }
+            // Let the reopen Apple event return before the alert runs modally.
+            DispatchQueue.main.async { self.showAlreadyRunningAlert(model: model) }
+        }
+        return false
     }
 
     /// Opening the app again is the only way back in when its menu-bar icon is
