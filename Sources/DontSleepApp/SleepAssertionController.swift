@@ -11,12 +11,14 @@ protocol SleepAssertionProviding {
 final class IOKitSleepAssertionProvider: SleepAssertionProviding {
     func create() throws -> IOPMAssertionID {
         var identifier: IOPMAssertionID = 0
-        let result = IOPMAssertionCreateWithName(
-            kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
-            IOPMAssertionLevel(kIOPMAssertionLevelOn),
-            "donts3p" as CFString,
-            &identifier
-        )
+        let properties: [String: Any] = [
+            kIOPMAssertionTypeKey: kIOPMAssertionTypePreventUserIdleSystemSleep,
+            kIOPMAssertionLevelKey: kIOPMAssertionLevelOn,
+            kIOPMAssertionNameKey: "donts3p",
+            // Shown by `pmset -g assertions` and Activity Monitor.
+            kIOPMAssertionHumanReadableReasonKey: "Keeping the Mac awake for background work while donts3p is on. Display sleep and screen lock stay available.",
+        ]
+        let result = IOPMAssertionCreateWithProperties(properties as CFDictionary, &identifier)
         guard result == kIOReturnSuccess else { throw SleepAssertionError.ioKit(result) }
         return identifier
     }
