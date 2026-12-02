@@ -138,3 +138,12 @@ done
 kill "$legacy_lock_pid"
 wait "$legacy_lock_pid" || true
 ```
+
+## Hardware results (macOS 27.2.1, 2026-12-02)
+
+- Update without reopening: with 1.1.2 registered, the app, supervisor, and both cdhashes were replaced on disk and the running supervisor killed; launchd respawned the unchanged launcher, which started the new supervisor and relaunched the new app with `--recover` (assertion back within 4 s). The same replacement under 1.1.1 failed with `OS_REASON_CODESIGNING`.
+- Update from 1.1.1: opening 1.1.2 once re-registered onto the stale BTM item (refused spawn); the app's health check re-registered 2 min later and the agent ran without further action.
+- M3: background item turned off in Login Items (macOS force-quits donts3p), app reopened: protection active, menu shows "Login recovery: Needs approval" and "Allow in Login Items…"; allowing it started the supervisor.
+- O5: opening donts3p while it runs shows the "donts3p is running" alert with the Menu Bar hint.
+- O3: the status icon renders active (check badge) and inactive (cross badge) with the same template tint as neighbouring items, with the system in light and in dark appearance.
+

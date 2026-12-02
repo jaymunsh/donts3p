@@ -107,7 +107,7 @@ The app also cannot prevent shutdown, restart, updates, thermal protection, or b
 
 ## Troubleshooting
 
-**Login recovery shows "Needs approval".** Allow donts3p under **System Settings → General → Login Items & Extensions** (the menu has a shortcut). Sleep prevention keeps working meanwhile; only recovery after login or a crash waits for approval.
+**Login recovery shows "Needs approval".** Allow donts3p under **System Settings → General → Login Items & Extensions** (the menu has a shortcut). Sleep prevention keeps working meanwhile; only recovery after login or a crash waits for approval. Turning donts3p off in that list makes macOS force-quit the app; open it again and it keeps preventing sleep with recovery marked "Needs approval" until you allow it, after which the agent starts on its own.
 
 **The menu-bar icon is missing.** On macOS 26 or later, check that donts3p is allowed under **System Settings → Menu Bar**. Opening donts3p again while it runs shows its status and this hint.
 
